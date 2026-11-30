@@ -7,7 +7,11 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, HTTPException, status
+from fastapi import Depends, FastAPI, HTTPException, Request, status
+from fastapi.exceptions import RequestValidationError
+from pydantic import ValidationError
+from starlette.concurrency import run_in_threadpool
+from starlette.datastructures import UploadFile
 
 from app.auth import require_service_token
 from app.chat import embeddings
@@ -22,6 +26,8 @@ from app.chat.kb import KnowledgeBase, KnowledgeBaseError, default_knowledge_bas
 from app.chat.meaning import MeaningIndex, MeaningLoader
 from app.config import Settings, get_settings
 from app.contract import InferenceRequest, InferenceResult, ModelInfo
+from app.research.mri import MAX_FILE_BYTES, SEQUENCES
+from app.research.runtime import INFERENCE_LOCK
 from app.router import InsufficientInputsError, ModelRouter, default_router
 
 SERVICE_NAME = "pca-mhealth-ai-services"
@@ -140,12 +146,12 @@ def retrieval_mode() -> str:
 
 @app.get("/v1/health")
 def health(router: Router, writer: Writer) -> dict[str, object]:
-    # Until trained and evaluated models are registered, report mock mode honestly.
-    real = all(m.provenance == "RESEARCH_MODEL" for m in router.models())
+    # Mock mode is reported honestly until the trained models are installed (ADR-015).
+    real = router.mode == "research-model"
     return {
         "status": "ok",
         "service": SERVICE_NAME,
-        "mode": "research-model" if real else "development-mock",
+        "mode": router.mode,
         "clinical_models_loaded": real,
         # Who words chat answers: Claude (from the passages) or plain quotes.
         "chat_writer": f"claude:{writer.model}" if writer else "quotes",
@@ -162,10 +168,82 @@ def models(router: Router) -> list[ModelInfo]:
     return router.models()
 
 
-@app.post("/v1/infer", dependencies=[Depends(require_service_token)])
-def infer(request: InferenceRequest, router: Router) -> InferenceResult:
+#: One request part per MRI sequence, plus the JSON request (contract v0.7).
+MAX_INFER_BYTES = len(SEQUENCES) * MAX_FILE_BYTES + 1_000_000
+
+_INFER_BODY = {
+    "requestBody": {
+        "required": True,
+        "content": {
+            "application/json": {"schema": {"$ref": "#/components/schemas/InferenceRequest"}},
+            "multipart/form-data": {
+                "schema": {
+                    "type": "object",
+                    "required": ["request"],
+                    "properties": {
+                        "request": {"type": "string", "description": "InferenceRequest JSON"}
+                    },
+                    "additionalProperties": {"type": "string", "format": "binary"},
+                    "description": "Each MRI volume as a file part named by its storageKey.",
+                }
+            },
+        },
+    }
+}
+
+
+async def _read_infer_request(http: Request) -> tuple[InferenceRequest, dict[str, bytes]]:
+    """The request as JSON, or as multipart with the MRI volumes attached."""
+    if int(http.headers.get("content-length") or 0) > MAX_INFER_BYTES:
+        raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "The request is too large")
+    files: dict[str, bytes] = {}
+    raw: str | bytes
+    if http.headers.get("content-type", "").startswith("multipart/form-data"):
+        async with http.form(
+            max_files=len(SEQUENCES), max_fields=1, max_part_size=1_000_000
+        ) as form:
+            field = form.get("request")
+            if not isinstance(field, str):
+                raise RequestValidationError([{"loc": ("body", "request"), "msg": "missing"}])
+            raw = field
+            for key, value in form.multi_items():
+                if key == "request":
+                    continue
+                if not isinstance(value, UploadFile):
+                    raise RequestValidationError([{"loc": ("body", key), "msg": "not a file"}])
+                files[key] = await value.read(MAX_FILE_BYTES + 1)
+    else:
+        raw = await http.body()
     try:
-        return router.infer(request)
+        request = InferenceRequest.model_validate_json(raw)
+    except ValidationError as err:
+        raise RequestValidationError(err.errors()) from err
+    known = {i.storageKey for i in request.inputs.imaging}
+    if unknown := sorted(set(files) - known):
+        raise RequestValidationError(
+            [{"loc": ("body", unknown[0]), "msg": "file not listed in inputs.imaging"}]
+        )
+    return request, files
+
+
+def _infer_one_at_a_time(
+    router: ModelRouter, request: InferenceRequest, files: dict[str, bytes]
+) -> InferenceResult:
+    with INFERENCE_LOCK:
+        return router.infer(request, files)
+
+
+@app.post(
+    "/v1/infer",
+    dependencies=[Depends(require_service_token)],
+    response_model=InferenceResult,
+    openapi_extra=_INFER_BODY,
+)
+async def infer(http: Request, router: Router) -> InferenceResult:
+    request, files = await _read_infer_request(http)
+    try:
+        # An exam keeps several cores busy for about a minute: off the event loop.
+        return await run_in_threadpool(_infer_one_at_a_time, router, request, files)
     except InsufficientInputsError as err:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,

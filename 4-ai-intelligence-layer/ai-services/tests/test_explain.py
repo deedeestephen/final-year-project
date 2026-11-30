@@ -17,7 +17,7 @@ from app.contract import (
 )
 from app.explain.base import MOCK_UNAVAILABLE_REASON
 from app.main import app
-from app.providers.base import ModuleOutput
+from app.providers.base import InferenceContext, ModuleOutput
 from app.providers.mock import MockAnnClinical, MockXgboostFusion
 from app.router import ModelRouter
 
@@ -92,7 +92,13 @@ class _TestHeatmapExplainer:
 
     kind = "GRADCAM"
 
-    def explain(self, module: str, request: InferenceRequest, output: ModuleOutput) -> Explanation:
+    def explain(
+        self,
+        module: str,
+        request: InferenceRequest,
+        output: ModuleOutput,
+        context: InferenceContext,
+    ) -> Explanation:
         return Explanation(
             kind="GRADCAM",
             module=module,

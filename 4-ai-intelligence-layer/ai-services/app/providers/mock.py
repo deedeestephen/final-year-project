@@ -13,7 +13,7 @@ import random
 from uuid import UUID
 
 from app.contract import Architecture, InferenceInputs, InferenceRequest, ModelInfo
-from app.providers.base import ModuleOutput
+from app.providers.base import InferenceContext, ModuleOutput
 
 MOCK_VERSION = "mock-0.1"
 
@@ -44,7 +44,12 @@ class MockUNetSegmentation:
         # A mask is an image of the prostate; the mock will not draw a fake one.
         return "The development mock does not produce segmentation masks"
 
-    def run(self, request: InferenceRequest, upstream: dict[str, ModuleOutput]) -> ModuleOutput:
+    def run(
+        self,
+        request: InferenceRequest,
+        upstream: dict[str, ModuleOutput],
+        context: InferenceContext,
+    ) -> ModuleOutput:
         raise NotImplementedError("the mock U-Net never runs")
 
 
@@ -55,7 +60,12 @@ class MockResNet50Imaging:
     def unavailable_reason(self, inputs: InferenceInputs) -> str | None:
         return None if inputs.imaging else "No imaging study was provided"
 
-    def run(self, request: InferenceRequest, upstream: dict[str, ModuleOutput]) -> ModuleOutput:
+    def run(
+        self,
+        request: InferenceRequest,
+        upstream: dict[str, ModuleOutput],
+        context: InferenceContext,
+    ) -> ModuleOutput:
         rng = _draw(request.jobId, self.module)
         return ModuleOutput(probability=round(rng.uniform(0.05, 0.95), 2))
 
@@ -69,7 +79,12 @@ class MockAnnClinical:
             return "No PSA, DRE or PI-RADS finding was provided"
         return None
 
-    def run(self, request: InferenceRequest, upstream: dict[str, ModuleOutput]) -> ModuleOutput:
+    def run(
+        self,
+        request: InferenceRequest,
+        upstream: dict[str, ModuleOutput],
+        context: InferenceContext,
+    ) -> ModuleOutput:
         rng = _draw(request.jobId, self.module)
         return ModuleOutput(probability=round(rng.uniform(0.05, 0.95), 2))
 
@@ -81,7 +96,12 @@ class MockPatchCnnMilHistopathology:
     def unavailable_reason(self, inputs: InferenceInputs) -> str | None:
         return None if inputs.histopathology else "No histopathology slide was provided"
 
-    def run(self, request: InferenceRequest, upstream: dict[str, ModuleOutput]) -> ModuleOutput:
+    def run(
+        self,
+        request: InferenceRequest,
+        upstream: dict[str, ModuleOutput],
+        context: InferenceContext,
+    ) -> ModuleOutput:
         rng = _draw(request.jobId, self.module)
         return ModuleOutput(gleason_grade_group=rng.randint(1, 5))
 
@@ -93,7 +113,12 @@ class MockXgboostFusion:
     def unavailable_reason(self, inputs: InferenceInputs) -> str | None:
         return None  # decided by the router, from what the other modules produced
 
-    def run(self, request: InferenceRequest, upstream: dict[str, ModuleOutput]) -> ModuleOutput:
+    def run(
+        self,
+        request: InferenceRequest,
+        upstream: dict[str, ModuleOutput],
+        context: InferenceContext,
+    ) -> ModuleOutput:
         rng = _draw(request.jobId, self.module)
         return ModuleOutput(probability=round(rng.uniform(0.05, 0.95), 2))
 

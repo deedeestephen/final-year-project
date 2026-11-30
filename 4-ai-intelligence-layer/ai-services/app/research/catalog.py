@@ -1,0 +1,188 @@
+"""Which files make up the research models, where they come from, and their SHA-256 sums.
+
+`SOURCES` pins the owner's original files, as downloaded from Kaggle into one folder
+(most of them inside the notebooks' zip files). `INSTALLED` pins what the installer
+writes into `models/research`: copies, the ResNet-50 files re-saved to run in float32
+on a processor, and the ANN preprocessing turned from a pickle into JSON. A file whose
+sum differs is never loaded. When the owner retrains a model, both pins change here.
+"""
+
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Literal
+
+SERVICE_DIR = Path(__file__).resolve().parents[2]
+RESEARCH_DIR = SERVICE_DIR / "models" / "research"
+
+#: How the installer turns a source file into the installed one.
+Conversion = Literal["copy", "keras-float32", "preprocessing-json"]
+
+
+@dataclass(frozen=True)
+class Source:
+    #: Zip file in the owner's download folder, or "" for a loose file.
+    archive: str
+    member: str
+    sha256: str
+    #: File name in models/research; "" for result files only read while installing.
+    installed: str = ""
+    conversion: Conversion = "copy"
+
+
+_M1 = "model1_trained_models.zip"
+_M1_RESULTS = "model1_experiment_results.zip"
+_M2 = "model2_models_20261119_1316.zip"
+_M2_RESULTS = "model2_results_20261119_1316.zip"
+_M3 = "model3_results_20261118_1726.zip"
+_M5 = "model5_results_20261119_1406.zip"
+
+SOURCES: tuple[Source, ...] = (
+    # Model 1: prostate outline (Medical Segmentation Decathlon) and five lesion folds (PI-CAI).
+    Source(
+        _M1,
+        "gland_unet_final.keras",
+        "0bd8938d36196b11501e30466ad57f42a91ac4eadb59ad11b842082c477743e3",
+        "gland_unet.keras",
+    ),
+    Source(
+        _M1,
+        "lesion_unet_fold0.keras",
+        "c589a7bec0aef8faa48a4188b570a5291e86fa34f0d5a9e6d6e2aefe58df2f1f",
+        "lesion_unet_fold0.keras",
+    ),
+    Source(
+        _M1,
+        "lesion_unet_fold1.keras",
+        "a4d463bb7e07937f71605458b2bd900b6a6080ab10427d53f4fba47b2145e41f",
+        "lesion_unet_fold1.keras",
+    ),
+    Source(
+        _M1,
+        "lesion_unet_fold2.keras",
+        "26a8eeb800193ec51baafbc7db10a023d9536169cbae69129af782bc69fa954d",
+        "lesion_unet_fold2.keras",
+    ),
+    Source(
+        _M1,
+        "lesion_unet_fold3.keras",
+        "f21038de165dc6ecb8cc5d6413f653e2dd3bbaa3c03f1cbfb068100aa1f770d5",
+        "lesion_unet_fold3.keras",
+    ),
+    Source(
+        _M1,
+        "lesion_unet_fold4.keras",
+        "44c25854c1fc024533f580314bed6457bb3890ac9a25943a3e24f1399f285aa2",
+        "lesion_unet_fold4.keras",
+    ),
+    # Model 2: one ResNet-50 per fold, trained in mixed precision on a GPU.
+    *(
+        Source(
+            _M2, f"resnet50_fold{fold}.keras", digest, f"resnet50_fold{fold}.keras", "keras-float32"
+        )
+        for fold, digest in enumerate(
+            (
+                "3deac9878958b9d501ed1b8d8552630c4fe4322dd0d87891490a157b6aa439f0",
+                "81a8dec45879f85bd4c60c92b45df4d04c9390a7254f5232b013e2b3dee69295",
+                "049148846c6405e35932b42d050321eb570d5a316255d16417ac4440b7fc4a87",
+                "7762a19682c694cbb938dac1e2bcff2dd5ac32fb06ae05f430131e31a3087cd6",
+                "7b9516a7707f0a51cf79a24288dc973151fd73dacb557745087e5c23a675065a",
+            )
+        )
+    ),
+    # Model 3: the ANN and its preprocessing (median imputer and scaler, saved by joblib).
+    Source(
+        _M3,
+        "ann_final.keras",
+        "989ccee2330439a0bb9afa97ecd713bb6d38f67c64238d33dc943b1e46c89550",
+        "ann.keras",
+    ),
+    Source(
+        _M3,
+        "ann_preprocessing.joblib",
+        "da793f26d6266441489a7120b3a4758bcb2bf4acf82675063bc092d546de7fac",
+        "ann_preprocessing.json",
+        "preprocessing-json",
+    ),
+    # Model 5: XGBoost's own JSON format (no pickle).
+    Source(
+        _M5,
+        "xgb_fusion.json",
+        "64a422db8391114d620191d42327792d7ad5f3ef02973ec18c1f73c5a6d7d068",
+        "xgb_fusion.json",
+    ),
+    # Results, read only to write the evaluation files.
+    Source(
+        _M1_RESULTS,
+        "model1_experiments.csv",
+        "e9dedeebb59ae4b458036ad9acc037255b3f88738d8500ef99c67661ec50e79f",
+    ),
+    Source(
+        _M2_RESULTS,
+        "model2_results.json",
+        "603280f63f01252961a7aa363d0750958308ae1825dab0a9cecc05df7ccf11ae",
+    ),
+    Source(
+        _M2_RESULTS,
+        "oof_resnet.csv",
+        "c3b82a65dead5ffde234cce4cbec7e467fa607c6d415ed83972a678403f60ed7",
+    ),
+    Source(
+        _M3,
+        "model3_results.json",
+        "0d253b048881f42775151e79cbd5f48ddf2825058b90d3ffa2837ffc1c2999b7",
+    ),
+    Source(_M3, "oof_ann.csv", "d646f25e1239aa2f0418f9635ae4e814b4e193f7ec6fad2f4e8bb584d36aee7d"),
+    Source(
+        _M5,
+        "model5_results.json",
+        "4fbb69d84a7e344f51c6085ceb38391b7aaf3ac6632681f61049755dbfec683f",
+    ),
+    Source(
+        _M5,
+        "model5_final_model.json",
+        "67d9ffeb7aaad8d34822bab85d18f78361fa3452485a881868f5824b0895f3e9",
+    ),
+    Source(
+        _M5, "oof_fusion.csv", "e9f59b84932c1656a7b9b6fc3c654d043ac8fa7883e024313a1f94702e7cb2ce"
+    ),
+    Source(
+        _M5, "fusion_table.csv", "f651df97bc50de6e0a4273856853fec446e0c86e7d086ae27b2987a8b5b9d6f5"
+    ),
+)
+
+#: SHA-256 of every installed file. Filled in from a first install and checked on
+#: every later one, so the conversions are known to give the same bytes each time.
+INSTALLED: dict[str, str] = {
+    "gland_unet.keras": "0bd8938d36196b11501e30466ad57f42a91ac4eadb59ad11b842082c477743e3",
+    "lesion_unet_fold0.keras": "c589a7bec0aef8faa48a4188b570a5291e86fa34f0d5a9e6d6e2aefe58df2f1f",
+    "lesion_unet_fold1.keras": "a4d463bb7e07937f71605458b2bd900b6a6080ab10427d53f4fba47b2145e41f",
+    "lesion_unet_fold2.keras": "26a8eeb800193ec51baafbc7db10a023d9536169cbae69129af782bc69fa954d",
+    "lesion_unet_fold3.keras": "f21038de165dc6ecb8cc5d6413f653e2dd3bbaa3c03f1cbfb068100aa1f770d5",
+    "lesion_unet_fold4.keras": "44c25854c1fc024533f580314bed6457bb3890ac9a25943a3e24f1399f285aa2",
+    "resnet50_fold0.keras": "69d43283a05f4ae6be36198338c96a956719bc0377caaea73048fbc561721ae6",
+    "resnet50_fold1.keras": "60511549b047998cec96ab04f5178e7fe01359c20de7ce535e86498bd3b0b084",
+    "resnet50_fold2.keras": "669a59be3554fedd4105fffabacbcba1c5fc79daa01796a208b629860255f298",
+    "resnet50_fold3.keras": "6e14796771ce54f44eea51a0fd2f28edba306a7cfec33fd935bdc3f578babc85",
+    "resnet50_fold4.keras": "bf07b2c093a40ce9f70d6c961e3f92e5778296152ccb9563f8d9a9f4728cc651",
+    "ann.keras": "989ccee2330439a0bb9afa97ecd713bb6d38f67c64238d33dc943b1e46c89550",
+    "ann_preprocessing.json": "e2cc98e6c38292a175c5101e3eca9e3641ecf42fe0c5614f72c2de1d34c0666c",
+    "xgb_fusion.json": "64a422db8391114d620191d42327792d7ad5f3ef02973ec18c1f73c5a6d7d068",
+}
+
+#: Version strings: training date and the experiment the owner chose.
+VERSIONS: dict[str, str] = {
+    "unet_segmentation": "picai-2026-11-18-e5",
+    "resnet50_imaging": "picai-2026-11-19-e1",
+    "ann_clinical": "picai-2026-11-18-e5",
+    "xgboost_fusion": "picai-2026-11-19-e2",
+}
+
+FOLDS = 5
+GLAND_MODEL = "gland_unet.keras"
+LESION_MODELS = tuple(f"lesion_unet_fold{f}.keras" for f in range(FOLDS))
+RESNET_MODELS = tuple(f"resnet50_fold{f}.keras" for f in range(FOLDS))
+ANN_MODEL = "ann.keras"
+ANN_PREPROCESSING = "ann_preprocessing.json"
+ANN_NOMRI_MODEL = "ann_nomri.keras"
+ANN_NOMRI_PREPROCESSING = "ann_nomri_preprocessing.json"
+FUSION_MODEL = "xgb_fusion.json"

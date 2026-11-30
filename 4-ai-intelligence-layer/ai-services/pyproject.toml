@@ -16,9 +16,24 @@ dependencies = [
     "tokenizers>=0.20",
     # One processor thread per question, so several are encoded side by side.
     "threadpoolctl>=3.5",
+    # /v1/infer takes the MRI volumes as multipart parts (contract v0.7).
+    "python-multipart>=0.0.20",
 ]
 
 [project.optional-dependencies]
+# The owner's trained models (ADR-015): Keras on PyTorch (processor only), XGBoost,
+# SimpleITK for the MRI volumes. scikit-learn and joblib are needed only by the
+# installer, to read the ANN preprocessing once. Install the models with:
+# python -m app.research.install
+research = [
+    "keras>=3.13,<4",
+    "torch>=2.9",
+    "h5py>=3.12",
+    "xgboost>=3.4,<4",
+    "SimpleITK>=2.5",
+    "scipy>=1.14",
+    "scikit-learn>=1.6",
+]
 dev = [
     "pytest>=8",
     "pytest-cov>=5",
@@ -31,6 +46,10 @@ dev = [
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+filterwarnings = [
+    # Raised inside Keras's PyTorch backend, not by this code.
+    "ignore:__array__ implementation doesn't accept a copy keyword:DeprecationWarning",
+]
 
 [tool.ruff]
 line-length = 100
@@ -45,3 +64,12 @@ select = ["E", "F", "I", "B", "UP", "S"]
 [tool.mypy]
 strict = true
 packages = ["app"]
+
+# SimpleITK ships without type hints for its functions.
+[[tool.mypy.overrides]]
+module = "app.research.mri"
+disallow_untyped_calls = false
+
+[tool.setuptools.packages.find]
+# Only the service code is a package; models/ holds downloaded model files.
+include = ["app*"]

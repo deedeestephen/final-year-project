@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: PCa mHealth AI Services contract (Layer 4)
-  version: 0.6.0
+  version: 0.7.0
   description: |
     Internal contract between the backend AI broker (Layer 3) and ai-services (Layer 4).
     Frozen at v0 in Phase 3; implemented in Phases 11-13.
@@ -22,6 +22,11 @@ info:
     v0.6 (additive): `ClinicalInputs.symptoms` carries the yes/no symptom answers from the
     screening record (urinary symptoms, blood in the urine, bone pain, weight loss). It is sent
     only when the clinician recorded them.
+    v0.7 (additive, ADR-015): the owner's trained models. An MRI exam is three volume files
+    (MetaImage .mha or NIfTI), one per `ImagingInput.sequence` (T2W, ADC, DWI_HBV); the backend
+    sends them with the request as `multipart/form-data` parts named by their storageKey. Every
+    module's own score, named values and plain notes are in `outputs.moduleResults`. A research
+    result has no `probabilityInterval` unless a model computes one (none does).
 
     Rules that every implementation must follow:
     - Inputs are de-identified references (storage keys, record ids, clinical values). No names,
@@ -74,12 +79,23 @@ paths:
   /v1/infer:
     post:
       summary: Run multi-modal inference for one job (UC-05)
-      description: Synchronous for small inputs; the broker enforces a timeout and marks the job TIMED_OUT.
+      description: |
+        Synchronous; the broker enforces a timeout and marks the job TIMED_OUT. A whole MRI exam
+        takes about a minute on a processor. Send JSON, or multipart/form-data when MRI volumes
+        are attached (v0.7): a `request` part with the JSON and one file part per volume, named by
+        its storageKey (at most 3 files of 256 MB).
       requestBody:
         required: true
         content:
           application/json:
             schema: { $ref: '#/components/schemas/InferenceRequest' }
+          multipart/form-data:
+            schema:
+              type: object
+              required: [request]
+              properties:
+                request: { type: string, description: InferenceRequest as JSON }
+              additionalProperties: { type: string, format: binary }
       responses:
         '200':
           description: Inference result
@@ -161,6 +177,10 @@ components:
       properties:
         storageKey: { type: string }
         modality: { type: string, enum: [MRI, TRUS, CT] }
+        sequence:
+          type: string
+          enum: [T2W, ADC, DWI_HBV]
+          description: v0.7. For an MRI volume file; the three together make one exam.
     SlideInput:
       type: object
       required: [storageKey]
@@ -229,6 +249,24 @@ components:
                 properties:
                   module: { type: string }
                   reason: { type: string }
+            moduleResults:
+              type: array
+              description: v0.7. Each module's own result, for the report.
+              items:
+                type: object
+                required: [module]
+                properties:
+                  module: { type: string }
+                  probability: { type: number, minimum: 0, maximum: 1, nullable: true }
+                  values:
+                    type: object
+                    description: Named numbers, e.g. unet_lesion_ml or threshold_92_sensitivity.
+                    additionalProperties: { type: number }
+                    maxProperties: 20
+                  notes:
+                    type: array
+                    maxItems: 10
+                    items: { type: string, maxLength: 400 }
         explanations:
           type: array
           items: { $ref: '#/components/schemas/Explanation' }

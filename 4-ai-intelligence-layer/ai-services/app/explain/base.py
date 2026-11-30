@@ -7,10 +7,11 @@ values computed from a trained model) or an explicit reason why there is none.
 Explanations are never invented.
 """
 
+from collections.abc import Callable
 from typing import Literal, Protocol
 
 from app.contract import Explanation, InferenceRequest
-from app.providers.base import ModuleOutput
+from app.providers.base import InferenceContext, ModuleOutput
 
 ExplanationKind = Literal["GRADCAM", "SHAP", "MIL_ATTENTION"]
 
@@ -31,7 +32,11 @@ class Explainer(Protocol):
     kind: ExplanationKind
 
     def explain(
-        self, module: str, request: InferenceRequest, output: ModuleOutput
+        self,
+        module: str,
+        request: InferenceRequest,
+        output: ModuleOutput,
+        context: InferenceContext,
     ) -> Explanation: ...
 
 
@@ -42,5 +47,30 @@ class UnavailableExplainer:
         self.kind = kind
         self.reason = reason
 
-    def explain(self, module: str, request: InferenceRequest, output: ModuleOutput) -> Explanation:
+    def explain(
+        self,
+        module: str,
+        request: InferenceRequest,
+        output: ModuleOutput,
+        context: InferenceContext,
+    ) -> Explanation:
         return Explanation(kind=self.kind, module=module, unavailableReason=self.reason)
+
+
+class ComputedExplainer:
+    """A research module's own explanation, computed from what it kept in the context."""
+
+    def __init__(
+        self, kind: ExplanationKind, compute: Callable[[InferenceContext], Explanation]
+    ) -> None:
+        self.kind = kind
+        self._compute = compute
+
+    def explain(
+        self,
+        module: str,
+        request: InferenceRequest,
+        output: ModuleOutput,
+        context: InferenceContext,
+    ) -> Explanation:
+        return self._compute(context)

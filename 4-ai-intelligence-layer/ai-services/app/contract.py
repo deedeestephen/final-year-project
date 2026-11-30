@@ -1,6 +1,6 @@
 """Pydantic models mirroring 2-api-gateway/openapi/ai-contract.yaml (backend <-> AI boundary)."""
 
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, model_validator
@@ -68,9 +68,15 @@ class ClinicalInputs(_Strict):
 _STORAGE_KEY = r"^[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*$"
 
 
+#: The MRI sequences a whole exam needs (contract v0.7); the volume files are sent
+#: with the request as multipart parts named by their storage key.
+MriSequence = Literal["T2W", "ADC", "DWI_HBV"]
+
+
 class ImagingInput(_Strict):
     storageKey: str = Field(pattern=_STORAGE_KEY, max_length=512)
     modality: Literal["MRI", "TRUS", "CT"]
+    sequence: MriSequence | None = None
 
 
 class SlideInput(_Strict):
@@ -129,6 +135,16 @@ class SkippedModule(_Strict):
     reason: str
 
 
+class ModuleResult(_Strict):
+    """One module's own result (contract v0.7): its score, named values (such as a
+    lesion volume) and plain notes for the report."""
+
+    module: str
+    probability: float | None = Field(default=None, ge=0, le=1)
+    values: dict[str, float] = Field(default_factory=dict, max_length=20)
+    notes: list[Annotated[str, Field(max_length=400)]] = Field(default_factory=list, max_length=10)
+
+
 class InferenceOutputs(_Strict):
     pcaProbability: float | None = Field(default=None, ge=0, le=1)
     probabilityInterval: tuple[float, float] | None = None
@@ -136,6 +152,7 @@ class InferenceOutputs(_Strict):
     segmentationMaskKey: str | None = None
     modulesUsed: list[str] = Field(default_factory=list)
     modulesSkipped: list[SkippedModule] = Field(default_factory=list)
+    moduleResults: list[ModuleResult] = Field(default_factory=list)
 
 
 class InferenceResult(_Strict):

@@ -1,0 +1,534 @@
+"""The research models' code (ADR-015), tested with small stand-in models so it runs
+anywhere in seconds. The tests at the end use the owner's installed models and skip
+when they are not installed."""
+
+import json
+import math
+import os
+import pickle
+import uuid
+import zipfile
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import pytest
+from fastapi.testclient import TestClient
+
+from app.config import Settings, get_settings
+from app.contract import ClinicalInputs, ImagingInput, InferenceInputs, InferenceRequest
+from app.research import catalog
+from app.research.clinical import ClinicalAnn, Preprocessing, clinical_values
+
+TOKEN = "test-service-token-0123456789"  # noqa: S105 - test-only value
+AUTH = {"Authorization": f"Bearer {TOKEN}"}
+FEATURES5 = ("patient_age", "log_psa", "log_psad", "prostate_volume", "pirads_max")
+
+
+class LinearModel:
+    """Stands in for a Keras model: predict() returns a fixed linear function."""
+
+    def __init__(self, weights: list[float], bias: float = 0.0) -> None:
+        self.w, self.b = np.array(weights, np.float32), bias
+
+    def predict(self, batch: Any, batch_size: int = 8, verbose: int = 0) -> np.ndarray:
+        return (np.asarray(batch) @ self.w + self.b)[:, None]
+
+
+def prep5() -> Preprocessing:
+    return Preprocessing(
+        FEATURES5,
+        medians=(66.0, 2.24, 0.13, 57.0, 3.0),
+        means=(65.0, 2.3, 0.18, 65.0, 3.2),
+        scales=(7.0, 0.6, 0.17, 36.0, 1.4),
+    )
+
+
+# --- Model 3: cleaning, preprocessing, Shapley values --------------------------------
+
+
+def test_the_notebooks_cleaning_rules_are_applied() -> None:
+    v = clinical_values(
+        ClinicalInputs(ageYears=70, psaNgMl=8.0, prostateVolumeMl=40.0, piradsScore=4)
+    )
+    assert v["log_psa"] == pytest.approx(math.log1p(8.0))
+    assert v["log_psad"] == pytest.approx(math.log1p(0.2))
+    assert v["prostate_volume"] == 40.0 and v["pirads_max"] == 4.0
+    # PSA outside 0.01-1000 and volume outside 8-400 count as missing, as in training.
+    odd = clinical_values(ClinicalInputs(ageYears=70, psaNgMl=2000.0, prostateVolumeMl=5.0))
+    assert all(math.isnan(odd[k]) for k in ("log_psa", "log_psad", "prostate_volume"))
+    assert math.isnan(odd["pirads_max"])
+
+
+def test_missing_inputs_get_the_training_median_before_scaling() -> None:
+    prep = prep5()
+    values = {**dict(zip(FEATURES5, (70.0, 2.0, 0.1, math.nan, 4.0), strict=True))}
+    raw = prep.raw(values)
+    assert raw[3] == 57.0
+    assert prep.filled(values) == ["prostate_volume"]
+    assert prep.scale(raw)[0] == pytest.approx((70 - 65) / 7)
+
+
+def test_shapley_values_add_up_to_the_prediction() -> None:
+    prep = prep5()
+    model = LinearModel([0.1, 0.2, -0.3, 0.05, 0.4], bias=0.5)
+    ann = ClinicalAnn(model, prep)
+    values = dict(zip(FEATURES5, (75.0, 2.8, 0.3, 40.0, 5.0), strict=True))
+    shap = ann.shapley(values)
+    baseline = ann.probability(dict(zip(FEATURES5, prep.medians, strict=True)))
+    assert sum(shap.values()) + baseline == pytest.approx(ann.probability(values), abs=1e-3)
+    # For a linear model each value is weight x (scaled input - scaled median).
+    expected = 0.4 * ((5.0 - 3.2) / 1.4 - (3.0 - 3.2) / 1.4)
+    assert shap["PI-RADS"] == pytest.approx(expected, abs=1e-3)
+
+
+# --- installing: conversions and the pickle allow-list -------------------------------
+
+
+def test_only_the_mixed_precision_policies_change(tmp_path: Path) -> None:
+    from app.research.install import keras_float32
+
+    config = {
+        "class_name": "Functional",
+        "config": {
+            "layers": [
+                {
+                    "class_name": "Dense",
+                    "config": {
+                        "dtype": {"class_name": "DTypePolicy", "config": {"name": "mixed_float16"}}
+                    },
+                },
+                {
+                    "class_name": "Dense",
+                    "config": {
+                        "dtype": {"class_name": "DTypePolicy", "config": {"name": "float32"}}
+                    },
+                },
+            ]
+        },
+    }
+    original = tmp_path / "m.keras"
+    with zipfile.ZipFile(original, "w") as zf:
+        zf.writestr("config.json", json.dumps(config))
+        zf.writestr("model.weights.h5", b"\x00weights\x01")
+    first, second = tmp_path / "a.keras", tmp_path / "b.keras"
+    keras_float32(original, first)
+    keras_float32(original, second)
+    assert first.read_bytes() == second.read_bytes()  # the same bytes every time
+    with zipfile.ZipFile(first) as zf:
+        assert zf.read("model.weights.h5") == b"\x00weights\x01"
+        assert "mixed_float16" not in zf.read("config.json").decode()
+
+
+class _RunsCode:
+    def __reduce__(self) -> tuple[Any, tuple[str]]:
+        return (os.system, ("echo this-must-never-run",))
+
+
+def test_a_pickle_with_any_other_class_is_refused_without_running() -> None:
+    pytest.importorskip("joblib")
+    from app.research.install import InstallError, load_preprocessing_pickle
+
+    with pytest.raises(InstallError, match="system"):
+        load_preprocessing_pickle(pickle.dumps(_RunsCode()))
+
+
+def test_a_source_file_with_another_sum_is_refused(tmp_path: Path) -> None:
+    from app.research.install import InstallError, read_verified
+
+    (tmp_path / "loose.bin").write_bytes(b"not the pinned file")
+    source = catalog.Source("", "loose.bin", "0" * 64)
+    with pytest.raises(InstallError, match="not the file"):
+        read_verified(tmp_path, source, tmp_path / "out.bin")
+    assert not (tmp_path / "out.bin").exists()
+
+
+# --- MRI: reading volumes safely, and the exam geometry ------------------------------
+
+
+def test_volume_types_are_recognised_from_their_bytes() -> None:
+    from app.research.mri import ExamError, volume_suffix
+
+    assert volume_suffix(b"ObjectType = Image\nNDims = 3\n") == ".mha"
+    assert volume_suffix(b"\x1f\x8b\x08\x00rest") == ".nii.gz"
+    assert volume_suffix(b"\x00" * 344 + b"n+1\x00" + b"\x00" * 8) == ".nii"
+    with pytest.raises(ExamError):
+        volume_suffix(b"DICM or anything else")
+
+
+def test_an_mha_that_points_at_another_file_is_refused() -> None:
+    pytest.importorskip("SimpleITK")
+    from app.research.mri import ExamError, read_volume
+
+    header = b"ObjectType = Image\nNDims = 3\nDimSize = 2 2 2\nElementType = MET_SHORT\n"
+    with pytest.raises(ExamError, match="self-contained"):
+        read_volume(header + b"ElementDataFile = C:\\Windows\\win.ini\n")
+
+
+def write_volume(path: Path, array: np.ndarray, spacing: tuple[float, float, float]) -> bytes:
+    import SimpleITK as sitk
+
+    image = sitk.GetImageFromArray(array)
+    image.SetSpacing(spacing)
+    sitk.WriteImage(image, str(path))
+    return path.read_bytes()
+
+
+def test_a_synthetic_volume_is_read_and_resampled(tmp_path: Path) -> None:
+    pytest.importorskip("SimpleITK")
+    from app.research.mri import read_volume, standardised_volume
+
+    data = write_volume(tmp_path / "t2.mha", np.ones((10, 64, 64), np.int16), (1.0, 1.0, 3.0))
+    image = read_volume(data)
+    volume = standardised_volume(image, image, image)
+    # 64 x 64 at 1 mm becomes 128 x 128 at 0.5 mm; 10 slices of 3 mm stay 10.
+    assert volume.shape == (10, 128, 128, 3)
+
+
+class MaskModel:
+    """Stands in for the prostate U-Net: a fixed probability map per slice."""
+
+    def __init__(self, mask: np.ndarray) -> None:
+        self.mask = mask
+
+    def predict(self, batch: Any, batch_size: int = 8, verbose: int = 0) -> np.ndarray:
+        return np.repeat(self.mask[None, ..., None], len(batch), 0).astype(np.float32)
+
+
+def test_the_prostate_outline_lands_where_the_model_drew_it() -> None:
+    pytest.importorskip("scipy")
+    from app.research.mri import GLAND_SIZE, gland_mask
+
+    a = np.zeros((3, 300, 400), np.float32)
+    square = np.zeros((GLAND_SIZE, GLAND_SIZE), np.float32)
+    square[100:140, 120:150] = 1.0  # inside the 256 x 256 middle square
+    mask = gland_mask(a, MaskModel(square))
+    cy, cx = 150 - GLAND_SIZE // 2, 200 - GLAND_SIZE // 2
+    assert mask.sum() == 3 * 40 * 30
+    assert mask[:, cy + 100 : cy + 140, cx + 120 : cx + 150].all()
+
+
+def test_the_exam_keeps_the_prostate_slices_plus_one_either_side() -> None:
+    from app.research.mri import CROP, ExamError, prepare
+
+    volume = np.random.default_rng(0).normal(size=(12, 300, 300, 3)).astype(np.float32)
+    gland = np.zeros((12, 300, 300), bool)
+    gland[4:7, 140:160, 150:170] = True
+    exam = prepare(volume, gland)
+    assert exam.x.shape == (5, CROP, CROP, 3)  # slices 3 to 7
+    assert exam.gland.sum() == gland.sum()
+    assert exam.gland_ml == pytest.approx(gland.sum() * 0.00075)
+    with pytest.raises(ExamError, match="prostate could not be found"):
+        prepare(volume, np.zeros_like(gland))
+
+
+def test_the_scores_follow_the_notebooks() -> None:
+    from app.research.mri import PreparedExam, image_scores, lesion_scores
+
+    exam = PreparedExam(
+        x=np.zeros((4, 192, 192, 3), np.float32),
+        gland=np.ones((4, 192, 192), np.uint8),
+        gland_ml=10.0,
+    )
+
+    class SliceScores:
+        def __init__(self, scores: list[float]) -> None:
+            self.scores = np.array(scores, np.float32)[:, None]
+
+        def predict(self, batch: Any, batch_size: int = 8, verbose: int = 0) -> np.ndarray:
+            return self.scores
+
+    # Exam score per fold = mean of its 3 highest slices; then the mean over folds.
+    img, top = image_scores(exam, [SliceScores([0.1, 0.9, 0.5, 0.7]), SliceScores([0.2] * 4)])
+    assert img == pytest.approx(((0.9 + 0.7 + 0.5) / 3 + 0.2) / 2)
+    assert top == 1
+    lesion = np.zeros((192, 192), np.float32)
+    lesion[:10, :10] = 0.8
+    maxprob, ml, _ = lesion_scores(exam, [MaskModel(lesion), MaskModel(lesion * 0.5)])
+    assert maxprob == pytest.approx(0.6)
+    assert ml == pytest.approx(4 * 100 * 0.00075)  # 0.6 > 0.5 on 100 pixels x 4 slices
+
+
+# --- the router with stand-in research models -----------------------------------------
+
+
+class FakeFusion:
+    def probability(self, values: dict[str, float]) -> float:
+        return 0.75 if not math.isnan(values.get("img_prob", math.nan)) else 0.40
+
+    def contributions(self, values: dict[str, float]) -> dict[str, float]:
+        return {"Age": 0.1}
+
+
+def fake_models(nomri: bool = True, prostate: bool = True) -> Any:
+    from app.research.providers import ResearchModels
+
+    lesion = np.zeros((256, 256), np.float32)
+    lesion[100:150, 100:150] = 0.9 if prostate else 0.0
+
+    class Fakes(ResearchModels):
+        def gland(self) -> Any:
+            return MaskModel(lesion)
+
+        def lesion(self) -> list[Any]:
+            return [MaskModel(lesion[:192, :192])]
+
+        def resnet(self) -> list[Any]:
+            return [LinearModel([0.0, 0.0, 0.0], bias=0.6)]
+
+        def ann(self) -> ClinicalAnn:
+            return ClinicalAnn(LinearModel([0.0] * 5, bias=0.7), prep5())
+
+        def has_ann_nomri(self) -> bool:
+            return nomri
+
+        def ann_nomri(self) -> ClinicalAnn:
+            prep = prep5()
+            four = Preprocessing(
+                prep.features[:4], prep.medians[:4], prep.means[:4], prep.scales[:4]
+            )
+            return ClinicalAnn(LinearModel([0.0] * 4, bias=0.3), four)
+
+        def fusion(self) -> Any:
+            return FakeFusion()
+
+    return Fakes()
+
+
+def research_router(models: Any) -> Any:
+    from app.explain.base import ComputedExplainer
+    from app.research.providers import (
+        ResearchAnnClinical,
+        ResearchResNet50Imaging,
+        ResearchUNetSegmentation,
+        ResearchXgboostFusion,
+        UnavailableHistopathology,
+    )
+    from app.router import ModelRouter
+
+    ann, fusion = ResearchAnnClinical(models), ResearchXgboostFusion(models)
+    return ModelRouter(
+        [
+            ResearchUNetSegmentation(models),
+            ResearchResNet50Imaging(models),
+            ann,
+            UnavailableHistopathology(),
+        ],
+        fusion,
+        {
+            "ann_clinical": ComputedExplainer("SHAP", ann.explain),
+            "xgboost_fusion": ComputedExplainer("SHAP", fusion.explain),
+        },
+    )
+
+
+def clinical(pirads: int | None = 4) -> ClinicalInputs:
+    return ClinicalInputs(ageYears=66, psaNgMl=7.2, prostateVolumeMl=48.0, piradsScore=pirads)
+
+
+def request(inputs: InferenceInputs) -> InferenceRequest:
+    return InferenceRequest(jobId=uuid.uuid4(), patientRef="p_test_research_01", inputs=inputs)
+
+
+MRI = [
+    ImagingInput(storageKey=f"imaging-deid/{s.lower()}.mha", modality="MRI", sequence=s)
+    for s in ("T2W", "ADC", "DWI_HBV")
+]
+
+
+@pytest.fixture(scope="module")
+def volumes(tmp_path_factory: pytest.TempPathFactory) -> dict[str, bytes]:
+    pytest.importorskip("SimpleITK")
+    pytest.importorskip("scipy")
+    folder = tmp_path_factory.mktemp("mri")
+    rng = np.random.default_rng(1)
+    data = rng.normal(100, 10, (8, 128, 128)).astype(np.int16)
+    raw = write_volume(folder / "v.mha", data, (1.0, 1.0, 3.0))
+    return {i.storageKey: raw for i in MRI}
+
+
+def test_without_the_no_mri_ann_the_fusion_says_why() -> None:
+    result = research_router(fake_models(nomri=False)).infer(
+        request(InferenceInputs(clinical=clinical()))
+    )
+    assert result.provenance == "RESEARCH_MODEL"
+    assert result.outputs.pcaProbability is None
+    assert result.outputs.probabilityInterval is None
+    reasons = {s.module: s.reason for s in result.outputs.modulesSkipped}
+    assert "not installed yet" in reasons["xgboost_fusion"]
+    assert "missing: T2W, ADC, high b-value DWI" in reasons["unet_segmentation"]
+    assert "Model 4" in reasons["patch_cnn_mil_histopathology"]
+    ann = result.outputs.moduleResults[0]
+    assert ann.module == "ann_clinical" and ann.probability == pytest.approx(0.7)
+    assert any("not in the PI-CAI data" in n for n in ann.notes)
+
+
+def test_clinical_values_only_use_the_fusion_without_mri() -> None:
+    result = research_router(fake_models()).infer(request(InferenceInputs(clinical=clinical())))
+    assert result.outputs.pcaProbability == pytest.approx(0.40)
+    assert result.outputs.probabilityInterval is None  # never invented for a research model
+    fused = {r.module: r for r in result.outputs.moduleResults}["xgboost_fusion"]
+    assert fused.values["with_mri"] == 0.0
+    assert any("0.33 caught 92% of cancers" in n for n in fused.notes)
+    assert {e.module for e in result.explanations} == {"ann_clinical", "xgboost_fusion"}
+
+
+def test_no_pirads_uses_the_ann_without_mri() -> None:
+    result = research_router(fake_models()).infer(
+        request(InferenceInputs(clinical=clinical(pirads=None)))
+    )
+    ann = {r.module: r for r in result.outputs.moduleResults}["ann_clinical"]
+    assert ann.probability == pytest.approx(0.3) and "ann_prob" not in ann.values
+    assert any("version without MRI" in n for n in ann.notes)
+
+
+def test_a_whole_exam_runs_every_model(volumes: dict[str, bytes]) -> None:
+    result = research_router(fake_models()).infer(
+        request(InferenceInputs(clinical=clinical(), imaging=MRI)), volumes
+    )
+    assert result.outputs.modulesUsed == [
+        "unet_segmentation",
+        "resnet50_imaging",
+        "ann_clinical",
+        "xgboost_fusion",
+    ]
+    by = {r.module: r for r in result.outputs.moduleResults}
+    assert by["unet_segmentation"].values["unet_lesion_maxprob"] > 0
+    assert by["resnet50_imaging"].probability == pytest.approx(0.6)
+    assert by["xgboost_fusion"].values["with_mri"] == 1.0
+    assert result.outputs.pcaProbability == pytest.approx(0.75)
+
+
+def test_mri_without_pirads_is_not_mixed_into_the_fusion(volumes: dict[str, bytes]) -> None:
+    result = research_router(fake_models()).infer(
+        request(InferenceInputs(clinical=clinical(pirads=None), imaging=MRI)), volumes
+    )
+    fused = {r.module: r for r in result.outputs.moduleResults}["xgboost_fusion"]
+    assert fused.values["with_mri"] == 0.0
+    assert any("only together with a PI-RADS score" in n for n in fused.notes)
+
+
+def test_when_the_prostate_is_not_found_both_mri_models_say_so(
+    volumes: dict[str, bytes],
+) -> None:
+    result = research_router(fake_models(prostate=False)).infer(
+        request(InferenceInputs(clinical=clinical(), imaging=MRI)), volumes
+    )
+    reasons = {s.module: s.reason for s in result.outputs.modulesSkipped}
+    assert reasons["unet_segmentation"] == "The prostate could not be found on the T2W scan"
+    assert reasons["resnet50_imaging"] == reasons["unet_segmentation"]
+
+
+def test_a_volume_that_was_not_sent_is_reported() -> None:
+    result = research_router(fake_models()).infer(
+        request(InferenceInputs(clinical=clinical(), imaging=MRI)), {}
+    )
+    reasons = {s.module: s.reason for s in result.outputs.modulesSkipped}
+    assert "was not sent with the request" in reasons["unet_segmentation"]
+
+
+# --- the endpoint: JSON or multipart with the volumes --------------------------------
+
+
+@pytest.fixture
+def client() -> Iterator[TestClient]:
+    from app.main import app, get_router
+
+    app.dependency_overrides[get_settings] = lambda: Settings(service_token=TOKEN)
+    app.dependency_overrides[get_router] = lambda: research_router(fake_models())
+    yield TestClient(app)
+    app.dependency_overrides.clear()
+
+
+def test_volumes_are_sent_as_multipart_parts(client: TestClient, volumes: dict[str, bytes]) -> None:
+    body = request(InferenceInputs(clinical=clinical(), imaging=MRI)).model_dump_json()
+    files = [(key, (key.rsplit("/", 1)[1], data)) for key, data in volumes.items()]
+    res = client.post("/v1/infer", data={"request": body}, files=files, headers=AUTH)
+    assert res.status_code == 200, res.text
+    assert res.json()["outputs"]["modulesUsed"][0] == "unet_segmentation"
+
+
+def test_a_part_that_is_not_listed_is_refused(client: TestClient) -> None:
+    body = request(InferenceInputs(clinical=clinical())).model_dump_json()
+    files = [("imaging-deid/other.mha", ("other.mha", b"ObjectType = Image\n"))]
+    res = client.post("/v1/infer", data={"request": body}, files=files, headers=AUTH)
+    assert res.status_code == 422
+
+
+def test_an_oversized_request_is_refused(client: TestClient) -> None:
+    from app.main import MAX_INFER_BYTES
+
+    res = client.post(
+        "/v1/infer",
+        content=b"{}",
+        headers={
+            **AUTH,
+            "content-type": "application/json",
+            "content-length": str(MAX_INFER_BYTES + 1),
+        },
+    )
+    assert res.status_code == 413
+
+
+def test_json_requests_still_work(client: TestClient) -> None:
+    body = json.loads(request(InferenceInputs(clinical=clinical())).model_dump_json())
+    res = client.post("/v1/infer", json=body, headers=AUTH)
+    assert res.status_code == 200
+    assert res.json()["provenance"] == "RESEARCH_MODEL"
+
+
+# --- the owner's installed models (skipped when they are not installed) -------------
+
+installed = pytest.mark.skipif(
+    not (catalog.RESEARCH_DIR / catalog.ANN_MODEL).is_file(),
+    reason="the research models are not installed (python -m app.research.install)",
+)
+
+
+@installed
+def test_the_installed_ann_gives_the_verified_numbers() -> None:
+    from app.research.providers import ResearchModels
+
+    ann = ResearchModels().ann()
+    values = clinical_values(clinical())
+    # Checked on 2026-11-30 against the notebook's preprocessing (refit to 1e-15).
+    assert ann.probability(values) == pytest.approx(0.7198, abs=1e-3)
+    shap = ann.shapley(values)
+    assert shap["PI-RADS"] == pytest.approx(0.3873, abs=1e-3)
+
+
+@installed
+def test_the_installed_fusion_uses_only_its_best_trees() -> None:
+    from app.research.fusion import FEATURES
+    from app.research.providers import ResearchModels
+
+    fusion = ResearchModels().fusion()
+    row = (
+        73,
+        2.1633230256605382,
+        0.1310282624064041,
+        55.0,
+        0.7244570851325989,
+        0.958091914653778,
+        1.1619287079156493e-06,
+        0.0,
+        0.5564297437667847,
+    )
+    exam = dict(zip(FEATURES, row, strict=True))
+    # PI-CAI exam 10000_1000000 from fusion_table.csv; same as XGBClassifier.predict_proba.
+    assert fusion.probability(exam) == pytest.approx(0.5686, abs=1e-3)
+
+
+@installed
+def test_every_installed_file_matches_its_pin() -> None:
+    from app.research.runtime import verified_path
+
+    for name in catalog.INSTALLED:
+        assert verified_path(name).is_file()
+
+
+def test_the_catalog_pins_every_installed_file() -> None:
+    names = {s.installed for s in catalog.SOURCES if s.installed}
+    assert names == set(catalog.INSTALLED)
+    assert all(len(d) == 64 for d in catalog.INSTALLED.values())
