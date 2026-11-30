@@ -2,7 +2,11 @@
  * File-type detection from magic bytes. The declared Content-Type and the
  * file name are never trusted.
  */
-export type FileKind = 'DICOM' | 'JPEG' | 'PNG' | 'TIFF' | 'BIGTIFF';
+export type FileKind =
+  'DICOM' | 'JPEG' | 'PNG' | 'TIFF' | 'BIGTIFF' | 'MHA' | 'NIFTI' | 'NIFTI_GZ';
+
+/** MRI volumes (ADR-015): one file per sequence, as in the PI-CAI data. */
+export const VOLUME_KINDS: readonly FileKind[] = ['MHA', 'NIFTI', 'NIFTI_GZ'];
 
 export interface DetectedFile {
   kind: FileKind;
@@ -16,10 +20,18 @@ const TYPES: Record<FileKind, Omit<DetectedFile, 'kind'>> = {
   PNG: { mimeType: 'image/png', extension: '.png' },
   TIFF: { mimeType: 'image/tiff', extension: '.tif' },
   BIGTIFF: { mimeType: 'image/tiff', extension: '.tif' },
+  MHA: { mimeType: 'application/octet-stream', extension: '.mha' },
+  NIFTI: { mimeType: 'application/octet-stream', extension: '.nii' },
+  // Only a gzip wrapper here; the upload checks the NIfTI header inside.
+  NIFTI_GZ: { mimeType: 'application/gzip', extension: '.nii.gz' },
 };
 
-/** Bytes needed before {@link sniffFile} can decide (DICOM's marker is at 128). */
-export const SNIFF_BYTES = 132;
+/** Bytes needed before {@link sniffFile} can decide (DICOM's marker is at 128,
+ * NIfTI-1's at 344). */
+export const SNIFF_BYTES = 352;
+
+/** A MetaImage file starts with its text header (usually ObjectType or NDims). */
+const MHA_START = /^(ObjectType|NDims)\s*=/;
 
 const PNG_SIGNATURE = Buffer.from([
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
@@ -47,6 +59,15 @@ export function sniffFile(head: Buffer): DetectedFile | null {
     startsWith(head, [0x4d, 0x4d, 0x00, 0x2b])
   ) {
     kind = 'BIGTIFF';
+  } else if (startsWith(head, [0x1f, 0x8b])) {
+    kind = 'NIFTI_GZ';
+  } else if (
+    head.length >= 348 &&
+    head.toString('latin1', 344, 348) === 'n+1\0'
+  ) {
+    kind = 'NIFTI';
+  } else if (MHA_START.test(head.toString('latin1', 0, 64))) {
+    kind = 'MHA';
   }
   return kind ? { kind, ...TYPES[kind] } : null;
 }

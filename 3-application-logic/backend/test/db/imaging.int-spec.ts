@@ -7,8 +7,10 @@ import request from 'supertest';
 import { createMongoClient } from '../../src/persistence/mongo/client';
 import {
   SYNTHETIC_DICOM_IDENTIFIERS,
+  SYNTHETIC_VOLUME_IDENTIFIERS,
   makeNotAnImage,
   makeSyntheticDicom,
+  makeSyntheticMha,
   makeSyntheticTiff,
 } from '../fixtures/synthetic-files';
 import {
@@ -210,6 +212,78 @@ describe('imaging and histopathology files (real database)', () => {
         (audit.details as { deidentified: string[] }).deidentified,
       ).toEqual(expect.arrayContaining(['Patient Name', 'Institution Name']));
       expect(JSON.stringify(audit.details)).not.toContain('SYNTHETIC');
+    });
+
+    it('takes an MRI volume with its sequence and keeps only the image grid for the AI (ADR-015)', async () => {
+      const file = makeSyntheticMha();
+      const res = await uploadImaging(clinician, file, {
+        modality: 'MRI',
+        sequence: 't2w',
+      }).expect(201);
+      const study = res.body as StudyBody & {
+        sequence: string | null;
+        aiReady: boolean;
+      };
+      expect(study).toMatchObject({ sequence: 'T2W', aiReady: true });
+
+      const row = await prisma.imagingStudy.findUniqueOrThrow({
+        where: { id: study.id },
+      });
+      expect(row.deidStorageKey).toMatch(/^imaging-deid\/.*\.mha$/);
+      const root = process.env.LOCAL_STORAGE_ROOT!;
+      const original = readFileSync(path.join(root, row.storageKey));
+      const copy = readFileSync(path.join(root, row.deidStorageKey!));
+      expect(original.equals(file)).toBe(true);
+      for (const value of Object.values(SYNTHETIC_VOLUME_IDENTIFIERS)) {
+        expect(copy.toString('latin1')).not.toContain(value);
+      }
+      expect(copy.toString('latin1')).toContain('DimSize = 8 8 2');
+      // The image itself is unchanged.
+      expect(copy.subarray(copy.length - 128)).toEqual(
+        file.subarray(file.length - 128),
+      );
+      const audit = await prisma.auditLog.findFirstOrThrow({
+        where: { entityId: study.id, action: 'imaging.uploaded' },
+      });
+      expect(audit.details).toMatchObject({
+        sequence: 'T2W',
+        kind: 'MHA',
+        deidentified: ['0010|0020', 'PatientName'],
+      });
+    });
+
+    it('refuses a volume without its sequence, for another modality, or pointing at another file', async () => {
+      const noSequence = await uploadImaging(clinician, makeSyntheticMha(), {
+        modality: 'MRI',
+      }).expect(422);
+      expect((noSequence.body as ErrorBody).error.message).toMatch(
+        /which MRI sequence/,
+      );
+      const trus = await uploadImaging(clinician, makeSyntheticMha(), {
+        modality: 'TRUS',
+        sequence: 'ADC',
+      }).expect(422);
+      expect((trus.body as ErrorBody).error.message).toMatch(/MRI only/);
+      const elsewhere = await uploadImaging(
+        clinician,
+        makeSyntheticMha('/etc/passwd'),
+        { modality: 'MRI', sequence: 'ADC' },
+      ).expect(422);
+      expect((elsewhere.body as ErrorBody).error.message).toMatch(
+        /self-contained/,
+      );
+      const dicomWithSequence = await uploadImaging(
+        clinician,
+        makeSyntheticDicom('MR'),
+        { modality: 'MRI', sequence: 'ADC' },
+      ).expect(422);
+      expect((dicomWithSequence.body as ErrorBody).error.message).toMatch(
+        /only for MRI volume files/,
+      );
+      await uploadImaging(clinician, makeSyntheticMha(), {
+        modality: 'MRI',
+        sequence: 'FLAIR',
+      }).expect(400);
     });
 
     it('accepts an ultrasound photo only for TRUS', async () => {

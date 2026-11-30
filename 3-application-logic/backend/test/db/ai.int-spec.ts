@@ -14,7 +14,11 @@ import { PrismaClient } from '@prisma/client';
 import request from 'supertest';
 import { createMongoClient } from '../../src/persistence/mongo/client';
 import { AiService } from '../../src/services/ai/ai.service';
-import { makeSyntheticDicom } from '../fixtures/synthetic-files';
+import {
+  SYNTHETIC_VOLUME_IDENTIFIERS,
+  makeSyntheticDicom,
+  makeSyntheticMha,
+} from '../fixtures/synthetic-files';
 import {
   createDbTestApp,
   createFacility,
@@ -55,14 +59,17 @@ interface Received {
     patientRef: string;
     inputs: {
       clinical: Record<string, unknown>;
-      imaging: { storageKey: string; modality: string }[];
+      imaging: { storageKey: string; modality: string; sequence?: string }[];
     };
   };
+  /** MRI volumes sent as multipart parts, by storage key (contract v0.7). */
+  files: Record<string, Buffer>;
 }
 
 /** Stands in for ai-services; each test decides how it answers. */
 type Behaviour =
   | 'mock'
+  | 'research'
   | 'unlabelled'
   | 'insufficient'
   | 'explained'
@@ -144,6 +151,44 @@ const mockResult = (jobId: string) => ({
   explanations: [],
 });
 
+/** A result from the trained research models (ADR-015), with each module's result. */
+const researchResult = (jobId: string) => ({
+  jobId,
+  provenance: 'RESEARCH_MODEL',
+  disclaimer:
+    'Research model output for decision support only. It is not a diagnosis; a qualified clinician must interpret it.',
+  modelVersions: {
+    unet_segmentation: 'picai-2026-11-18-e5',
+    ann_clinical: 'picai-2026-11-18-e5',
+    xgboost_fusion: 'picai-2026-11-19-e2',
+  },
+  outputs: {
+    pcaProbability: 0.38,
+    probabilityInterval: null,
+    gleasonGradeGroup: null,
+    segmentationMaskKey: null,
+    modulesUsed: ['unet_segmentation', 'ann_clinical', 'xgboost_fusion'],
+    modulesSkipped: [],
+    moduleResults: [
+      {
+        module: 'unet_segmentation',
+        probability: null,
+        values: { unet_lesion_maxprob: 0.81, unet_lesion_ml: 0.42 },
+        notes: ['Prostate outlined on 9 slices: about 45 mL.'],
+      },
+      {
+        module: 'xgboost_fusion',
+        probability: 0.38,
+        values: { threshold_92_sensitivity: 0.2915, with_mri: 1 },
+        notes: [
+          'With MRI. In cross-validation the cut-off 0.29 caught 92% of cancers; this result is above it.',
+        ],
+      },
+    ],
+  },
+  explanations: [],
+});
+
 const nrc = () =>
   `${String(Math.floor(Math.random() * 900000) + 100000)}/${String(Math.floor(Math.random() * 90) + 10)}/1`;
 
@@ -219,7 +264,8 @@ describe('AI analysis jobs through the broker (real database, fake AI service)',
     fakeAi = createServer((req: IncomingMessage, res: ServerResponse) => {
       const chunks: Buffer[] = [];
       req.on('data', (c: Buffer) => chunks.push(c));
-      req.on('end', () => {
+      req.on('end', () => void handle());
+      const handle = async () => {
         const send = (status: number, body: unknown) => {
           res.writeHead(status, { 'Content-Type': 'application/json' });
           res.end(JSON.stringify(body));
@@ -239,11 +285,32 @@ describe('AI analysis jobs through the broker (real database, fake AI service)',
             },
           ]);
         }
-        const body = JSON.parse(
-          Buffer.concat(chunks).toString(),
-        ) as Received['body'];
-        received.push({ authorization: req.headers.authorization, body });
+        const raw = Buffer.concat(chunks);
+        const contentType = req.headers['content-type'] ?? '';
+        let body: Received['body'];
+        const files: Record<string, Buffer> = {};
+        if (contentType.startsWith('multipart/form-data')) {
+          const form = await new Response(raw, {
+            headers: { 'content-type': contentType },
+          }).formData();
+          body = JSON.parse(form.get('request') as string) as Received['body'];
+          for (const [key, value] of form.entries()) {
+            if (key !== 'request' && typeof value !== 'string') {
+              files[key] = Buffer.from(await value.arrayBuffer());
+            }
+          }
+        } else {
+          body = JSON.parse(raw.toString()) as Received['body'];
+        }
+        received.push({
+          authorization: req.headers.authorization,
+          body,
+          files,
+        });
         const current = behaviour;
+        if (current === 'research') {
+          return send(200, researchResult(body.jobId));
+        }
         if (current === 'explained') {
           return send(200, {
             ...mockResult(body.jobId),
@@ -264,7 +331,7 @@ describe('AI analysis jobs through the broker (real database, fake AI service)',
           return;
         }
         return send(200, mockResult(body.jobId));
-      });
+      };
     });
     await new Promise<void>((resolve) =>
       fakeAi.listen(0, '127.0.0.1', resolve),
@@ -456,6 +523,79 @@ describe('AI analysis jobs through the broker (real database, fake AI service)',
         /^MRI image from \d{4}-\d{2}-\d{2}: the scanner says patient details are burned into the image pixels\.$/,
       ) as string,
       '1 slide was not sent: whole-slide images can carry a photo of the slide label, and slide de-identification is not built yet.',
+    ]);
+  });
+
+  it("sends a whole MRI exam as volume files and keeps each module's result (ADR-015)", async () => {
+    behaviour = 'research';
+    const patientId = await newPatient({ consent: true, record: true });
+    const upload = (sequence: string) =>
+      http()
+        .post(`/api/v1/patients/${patientId}/imaging`)
+        .set(as(clinician))
+        .field('modality', 'MRI')
+        .field('sequence', sequence)
+        .attach('file', makeSyntheticMha(), `${sequence}.mha`)
+        .expect(201);
+    const older = (await upload('T2W')).body as { id: string };
+    for (const sequence of ['T2W', 'ADC', 'DWI_HBV']) await upload(sequence);
+
+    await requestJob(patientId).expect(202);
+    await idle();
+    const sent = received.at(-1)!;
+    const volumes = sent.body.inputs.imaging.filter((i) => i.sequence);
+    // Only the newest volume of each sequence makes the exam.
+    expect(volumes.map((v) => v.sequence).sort()).toEqual([
+      'ADC',
+      'DWI_HBV',
+      'T2W',
+    ]);
+    const olderRow = await prisma.imagingStudy.findUniqueOrThrow({
+      where: { id: older.id },
+    });
+    expect(volumes.map((v) => v.storageKey)).not.toContain(
+      olderRow.deidStorageKey,
+    );
+    // Each volume went as its own part: the de-identified copy, never the original.
+    expect(Object.keys(sent.files).sort()).toEqual(
+      volumes.map((v) => v.storageKey).sort(),
+    );
+    for (const file of Object.values(sent.files)) {
+      expect(file.toString('latin1')).toContain('DimSize = 8 8 2');
+      expect(file.toString('latin1')).not.toContain(
+        SYNTHETIC_VOLUME_IDENTIFIERS.name,
+      );
+    }
+
+    const jobs = await http()
+      .get(`/api/v1/patients/${patientId}/ai-jobs`)
+      .set(as(clinician))
+      .expect(200);
+    const job = (jobs.body as JobBody[])[0];
+    const report = await http()
+      .get(`/api/v1/ai-jobs/${job.id}`)
+      .set(as(clinician))
+      .expect(200);
+    const outputs = (
+      report.body as {
+        report: {
+          isMock: boolean;
+          outputs: {
+            probabilityInterval: unknown;
+            moduleResults: { module: string; values: Record<string, number> }[];
+          };
+        };
+      }
+    ).report;
+    expect(outputs.isMock).toBe(false);
+    expect(outputs.outputs.probabilityInterval).toBeNull();
+    expect(outputs.outputs.moduleResults).toEqual([
+      expect.objectContaining({
+        module: 'unet_segmentation',
+        probability: null,
+        values: { unet_lesion_maxprob: 0.81, unet_lesion_ml: 0.42 },
+      }),
+      expect.objectContaining({ module: 'xgboost_fusion', probability: 0.38 }),
     ]);
   });
 

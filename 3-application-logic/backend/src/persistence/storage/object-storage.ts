@@ -30,11 +30,12 @@ export class ObjectNotFoundError extends Error {
   }
 }
 
-// Lower-case segments of [a-z0-9_-], separated by single slashes, optional extension.
+// Lower-case segments of [a-z0-9_-], separated by single slashes, optional extension
+// (one part, or .nii.gz for compressed NIfTI volumes).
 const KEY_PATTERN =
-  /^[a-z0-9][a-z0-9_-]*(\/[a-z0-9][a-z0-9_-]*)*(\.[a-z0-9]{1,10})?$/;
+  /^[a-z0-9][a-z0-9_-]*(\/[a-z0-9][a-z0-9_-]*)*(\.[a-z0-9]{1,10}|\.nii\.gz)?$/;
 const SEGMENT_PATTERN = /^[a-z0-9][a-z0-9_-]*$/;
-const EXTENSION_PATTERN = /^\.[a-z0-9]{1,10}$/;
+const EXTENSION_PATTERN = /^(\.[a-z0-9]{1,10}|\.nii\.gz)$/;
 
 export function assertValidKey(key: string): void {
   if (key.length === 0 || key.length > 512 || !KEY_PATTERN.test(key)) {

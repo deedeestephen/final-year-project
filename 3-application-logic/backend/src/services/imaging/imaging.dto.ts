@@ -4,6 +4,10 @@ import { IsInt, Max, Min } from 'class-validator';
 export const IMAGING_MODALITIES = ['MRI', 'TRUS', 'CT'] as const;
 export type ImagingModalityName = (typeof IMAGING_MODALITIES)[number];
 
+/** The three MRI volumes of one exam for the AI (ADR-015). */
+export const MRI_SEQUENCES = ['T2W', 'ADC', 'DWI_HBV'] as const;
+export type MriSequenceName = (typeof MRI_SEQUENCES)[number];
+
 export const SLIDE_FORMATS = ['SVS', 'TIFF', 'NDPI'] as const;
 export type SlideFormat = (typeof SLIDE_FORMATS)[number];
 
@@ -19,11 +23,18 @@ export class ImagingUploadForm {
   })
   clientUuid?: string;
 
+  @ApiPropertyOptional({
+    enum: MRI_SEQUENCES,
+    description:
+      'Required for an MRI volume file (.mha, .nii, .nii.gz): T2W, ADC or DWI_HBV (high b-value DWI). Not allowed for other files.',
+  })
+  sequence?: MriSequenceName;
+
   @ApiProperty({
     type: 'string',
     format: 'binary',
     description:
-      'DICOM for MRI and CT; DICOM, JPEG or PNG for TRUS. Send the other fields first.',
+      'DICOM for MRI and CT; DICOM, JPEG or PNG for TRUS; for the AI, an MRI exam as three volume files (MetaImage .mha or NIfTI .nii/.nii.gz). Send the other fields first.',
   })
   file!: unknown;
 }
@@ -54,6 +65,12 @@ export class ImagingStudyView {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty({ format: 'uuid' }) patientId!: string;
   @ApiProperty({ enum: IMAGING_MODALITIES }) modality!: ImagingModalityName;
+  @ApiProperty({
+    enum: MRI_SEQUENCES,
+    nullable: true,
+    description: 'For an MRI volume file: which sequence it is',
+  })
+  sequence!: MriSequenceName | null;
   @ApiProperty({ example: 'application/dicom' }) mimeType!: string;
   @ApiProperty() sizeBytes!: number;
   @ApiProperty({ description: 'SHA-256 of the stored file' }) sha256!: string;

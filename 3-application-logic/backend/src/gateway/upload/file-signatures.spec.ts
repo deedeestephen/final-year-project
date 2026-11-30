@@ -35,6 +35,25 @@ describe('sniffFile', () => {
     );
   });
 
+  it('recognises MRI volumes: MetaImage, NIfTI-1 and gzip (ADR-015)', () => {
+    expect(
+      sniffFile(Buffer.from('ObjectType = Image\nNDims = 3\n'))?.kind,
+    ).toBe('MHA');
+    expect(sniffFile(Buffer.from('NDims = 3\nDimSize = 2 2 2\n'))?.kind).toBe(
+      'MHA',
+    );
+    const nifti = Buffer.alloc(352);
+    nifti.write('n+1\0', 344, 'latin1');
+    expect(sniffFile(nifti)).toEqual({
+      kind: 'NIFTI',
+      mimeType: 'application/octet-stream',
+      extension: '.nii',
+    });
+    expect(sniffFile(withMagic([0x1f, 0x8b, 0x08]))?.extension).toBe('.nii.gz');
+    // A text file that only mentions the keys is not a MetaImage file.
+    expect(sniffFile(Buffer.from('Notes: ObjectType = Image'))).toBeNull();
+  });
+
   it('refuses anything else, whatever it is called', () => {
     expect(sniffFile(Buffer.from('%PDF-1.7 ...'))).toBeNull();
     expect(sniffFile(Buffer.from('MZ executable'))).toBeNull();

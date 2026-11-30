@@ -15,6 +15,10 @@ import type {
 import { Prisma } from '@prisma/client';
 import type { Request } from 'express';
 import { Readable } from 'node:stream';
+import {
+  VOLUME_KINDS,
+  type FileKind,
+} from '../../gateway/upload/file-signatures';
 import { receiveUpload } from '../../gateway/upload/streamed-upload';
 import { isPastCalendarDate } from '../../gateway/validation/calendar-date';
 import { isSafeText } from '../../gateway/validation/safe-text';
@@ -42,7 +46,17 @@ import {
 } from './deidentify-files';
 import { DICOM_MODALITY_CODES, readDicomHeader } from './dicom-header';
 import {
+  deidentifyMetaImage,
+  deidentifyNifti,
+  deidentifyNiftiGz,
+  MAX_VOLUME_BYTES,
+  VolumeError,
+  type CleanVolume,
+} from './deidentify-volumes';
+import {
   IMAGING_MODALITIES,
+  MRI_SEQUENCES,
+  type MriSequenceName,
   SLIDE_FORMATS,
   type ImagingModalityName,
   type ImagingStudyView,
@@ -103,6 +117,7 @@ export function toStudyView(s: ImagingStudy): ImagingStudyView {
     id: s.id,
     patientId: s.patientId,
     modality: s.modality,
+    sequence: s.sequence,
     mimeType: s.mimeType,
     sizeBytes: Number(s.sizeBytes),
     sha256: s.sha256,
@@ -182,6 +197,7 @@ export class ImagingService {
     // Filled in by the upload callbacks (a holder, so types are not narrowed).
     const form: {
       modality: ImagingModalityName;
+      sequence?: MriSequenceName;
       clientUuid?: string;
       existing: ImagingStudy | null;
       key?: string;
@@ -189,15 +205,24 @@ export class ImagingService {
 
     const upload = await receiveUpload(req, {
       maxBytes: this.config.uploads.maxImagingBytes,
-      fields: ['modality', 'clientUuid'],
+      fields: ['modality', 'clientUuid', 'sequence'],
       keepHeadBytes: DICOM_HEAD_BYTES,
-      accept: (f) => ['DICOM', 'JPEG', 'PNG'].includes(f.kind),
+      accept: (f) =>
+        ['DICOM', 'JPEG', 'PNG'].includes(f.kind) ||
+        VOLUME_KINDS.includes(f.kind),
       shouldStore: async (fields) => {
         const m = fields.modality?.trim().toUpperCase();
         if (!IMAGING_MODALITIES.includes(m as ImagingModalityName)) {
           throw badField('modality', 'modality must be MRI, TRUS or CT');
         }
         form.modality = m as ImagingModalityName;
+        const sequence = fields.sequence?.trim().toUpperCase();
+        if (sequence) {
+          if (!MRI_SEQUENCES.includes(sequence as MriSequenceName)) {
+            throw badField('sequence', 'sequence must be T2W, ADC or DWI_HBV');
+          }
+          form.sequence = sequence as MriSequenceName;
+        }
         form.clientUuid = optionalUuid(fields);
         form.existing = form.clientUuid
           ? await this.prisma.imagingStudy.findUnique({
@@ -215,10 +240,23 @@ export class ImagingService {
     if (!upload.stored || !form.key) {
       return { study: toStudyView(form.existing!), created: false };
     }
-    const { modality, clientUuid, key } = form;
+    const { modality, sequence, clientUuid, key } = form;
+    const isVolume = VOLUME_KINDS.includes(upload.file.kind);
 
     let dicom: ReturnType<typeof readDicomHeader> | undefined;
     const problem = (() => {
+      if (isVolume) {
+        if (modality !== 'MRI') {
+          return 'Volume files (.mha, .nii, .nii.gz) are accepted for MRI only';
+        }
+        if (!sequence) {
+          return 'Say which MRI sequence this volume is: T2W, ADC or DWI_HBV';
+        }
+        return null;
+      }
+      if (sequence) {
+        return 'A sequence is given only for MRI volume files (.mha, .nii, .nii.gz)';
+      }
       if (upload.file.kind !== 'DICOM') {
         return modality === 'TRUS'
           ? null
@@ -242,8 +280,22 @@ export class ImagingService {
     }
 
     let aiCopy: AiCopy | undefined;
+    if (isVolume) {
+      // A file that is not a self-contained volume is refused, not just held back.
+      try {
+        aiCopy = await this.makeVolumeCopy(
+          key,
+          upload.file.kind,
+          upload.sizeBytes,
+        );
+      } catch (err) {
+        if (!(err instanceof VolumeError)) throw err;
+        await this.discard(key, 'imaging', patient.id, err.message, user, ctx);
+        throw rejected(err.message);
+      }
+    }
     try {
-      aiCopy = await this.makeAiCopy(
+      aiCopy ??= await this.makeAiCopy(
         key,
         upload.file.kind,
         upload.file.mimeType,
@@ -256,6 +308,7 @@ export class ImagingService {
           data: {
             patientId: patient.id,
             modality,
+            sequence: isVolume ? (sequence ?? null) : null,
             storageKey: key,
             deidStorageKey: copy.key,
             aiExcludedReason: copy.excludedReason,
@@ -280,6 +333,7 @@ export class ImagingService {
             details: {
               patientId: patient.id,
               modality,
+              sequence: sequence ?? null,
               kind: upload.file.kind,
               sizeBytes: upload.sizeBytes,
               // Which attributes were de-identified (names, never values).
@@ -308,6 +362,43 @@ export class ImagingService {
       }
       throw err;
     }
+  }
+
+  /**
+   * The de-identified copy of an MRI volume (ADR-015): only the image and its grid
+   * are kept. Throws VolumeError when the file is not a self-contained volume.
+   */
+  private async makeVolumeCopy(
+    key: string,
+    kind: FileKind,
+    sizeBytes: number,
+  ): Promise<AiCopy> {
+    if (sizeBytes > MAX_VOLUME_BYTES) {
+      return {
+        key: null,
+        excludedReason:
+          'Not sent to the AI: the volume is larger than the 256 MB the AI accepts.',
+        changed: [],
+      };
+    }
+    const original = await readAll(await this.storage.get(key));
+    let clean: CleanVolume;
+    let extension: string;
+    if (kind === 'MHA') {
+      clean = deidentifyMetaImage(original);
+      extension = '.mha';
+    } else if (kind === 'NIFTI') {
+      clean = deidentifyNifti(original);
+      extension = '.nii';
+    } else {
+      clean = await deidentifyNiftiGz(original);
+      extension = '.nii.gz';
+    }
+    const copyKey = generateObjectKey('imaging-deid', extension);
+    await this.storage.put(copyKey, bufferStream(clean.file), {
+      contentType: 'application/octet-stream',
+    });
+    return { key: copyKey, excludedReason: null, changed: clean.removed };
   }
 
   /**
@@ -408,7 +499,9 @@ export class ImagingService {
         patientId: study.patientId,
       },
     );
-    const extension = study.storageKey.slice(study.storageKey.lastIndexOf('.'));
+    const extension = study.storageKey.endsWith('.nii.gz')
+      ? '.nii.gz'
+      : study.storageKey.slice(study.storageKey.lastIndexOf('.'));
     return {
       body: await this.storage.get(study.storageKey),
       mimeType: study.mimeType,

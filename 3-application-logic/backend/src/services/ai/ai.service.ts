@@ -270,6 +270,13 @@ export class AiService implements OnModuleInit, OnModuleDestroy {
     // Files are sent only as de-identified copies (NFR-10). What is held back,
     // and why, is kept on the job for the report; it is never sent to the AI.
     const aiImaging = imaging.filter((s) => s.deidStorageKey !== null);
+    const newestVolume = new Map<string, (typeof aiImaging)[number]>();
+    for (const s of aiImaging) {
+      // `imaging` is newest first.
+      if (s.sequence && !newestVolume.has(s.sequence)) {
+        newestVolume.set(s.sequence, s);
+      }
+    }
     const inputNotes = [
       ...imaging
         .filter((s) => s.deidStorageKey === null)
@@ -299,10 +306,16 @@ export class AiService implements OnModuleInit, OnModuleDestroy {
           familyHistory: record.familyHistory ?? undefined,
           symptoms: toAiSymptoms(record.symptoms),
         },
-        imaging: aiImaging.map((s) => ({
-          storageKey: s.deidStorageKey!,
-          modality: s.modality,
-        })),
+        imaging: aiImaging
+          .filter(
+            // An MRI exam is the newest volume of each sequence (ADR-015).
+            (s) => !s.sequence || newestVolume.get(s.sequence) === s,
+          )
+          .map((s) => ({
+            storageKey: s.deidStorageKey!,
+            modality: s.modality,
+            ...(s.sequence ? { sequence: s.sequence } : {}),
+          })),
         // Whole-slide images can carry a photo of the slide label, and slide
         // de-identification is not built yet, so no slide is sent.
         histopathology: [],
@@ -422,6 +435,27 @@ export class AiService implements OnModuleInit, OnModuleDestroy {
 
   // ---------------------------------------------------------------------------
 
+  /**
+   * The de-identified MRI volumes of a request, read from storage when the job
+   * runs; they go to the AI service as multipart parts named by their key.
+   */
+  private async volumeFiles(
+    request: InferenceRequest,
+  ): Promise<{ key: string; data: Buffer }[]> {
+    const files: { key: string; data: Buffer }[] = [];
+    for (const item of request.inputs.imaging) {
+      if (!item.sequence) continue;
+      const chunks: Buffer[] = [];
+      for await (const chunk of await this.storage.get(item.storageKey)) {
+        chunks.push(
+          Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as string),
+        );
+      }
+      files.push({ key: item.storageKey, data: Buffer.concat(chunks) });
+    }
+    return files;
+  }
+
   /** Runs one job; never throws (failures are recorded on the job). */
   async run(jobId: string): Promise<void> {
     // Claim it: only a QUEUED job can start, so it never runs twice.
@@ -440,7 +474,10 @@ export class AiService implements OnModuleInit, OnModuleDestroy {
         jobId,
         ...(job.inputs as unknown as Omit<InferenceRequest, 'jobId'>),
       };
-      const result = await this.broker.infer(request);
+      const result = await this.broker.infer(
+        request,
+        await this.volumeFiles(request),
+      );
       const prepared = await this.prepareExplanations(result);
       const db = await this.mongo.db();
       const inserted = await db.collection('ai_reports').insertOne({
@@ -724,6 +761,13 @@ export class AiService implements OnModuleInit, OnModuleDestroy {
         gleasonGradeGroup: r.outputs.gleasonGradeGroup ?? null,
         modulesUsed: r.outputs.modulesUsed,
         modulesSkipped: r.outputs.modulesSkipped,
+        // Reports stored before contract v0.7 have none.
+        moduleResults: (r.outputs.moduleResults ?? []).map((m) => ({
+          module: m.module,
+          probability: m.probability ?? null,
+          values: m.values,
+          notes: m.notes,
+        })),
       },
       explanations,
       createdAt: r.createdAt.toISOString(),

@@ -54,6 +54,18 @@ export const inferenceResultSchema = z
       modulesSkipped: z
         .array(z.object({ module: z.string(), reason: z.string().max(500) }))
         .default([]),
+      // v0.7: each module's own score, named values and notes (ADR-015).
+      moduleResults: z
+        .array(
+          z.object({
+            module: z.string().min(1).max(100),
+            probability: z.number().min(0).max(1).nullable().optional(),
+            values: z.record(z.string().max(100), z.number()).default({}),
+            notes: z.array(z.string().max(400)).max(10).default([]),
+          }),
+        )
+        .max(10)
+        .default([]),
     }),
     explanations: z.array(explanationSchema).max(50),
   })
@@ -110,7 +122,8 @@ export interface InferenceRequest {
       familyHistory?: boolean;
       symptoms?: AiSymptoms;
     };
-    imaging: { storageKey: string; modality: string }[];
+    /** v0.7: an MRI volume says its sequence; the file goes as a multipart part. */
+    imaging: { storageKey: string; modality: string; sequence?: string }[];
     histopathology: { storageKey: string; stain?: string }[];
   };
 }

@@ -13,6 +13,24 @@ export class SkippedModuleView {
   @ApiProperty({ example: 'No imaging study was provided' }) reason!: string;
 }
 
+export class ModuleResultView {
+  @ApiProperty({ example: 'ann_clinical' }) module!: string;
+  @ApiPropertyOptional({ nullable: true, type: Number, minimum: 0, maximum: 1 })
+  probability!: number | null;
+  @ApiProperty({
+    type: 'object',
+    additionalProperties: { type: 'number' },
+    example: { unet_lesion_ml: 0.25 },
+    description: 'Named numbers from the module, e.g. a lesion volume in mL',
+  })
+  values!: Record<string, number>;
+  @ApiProperty({
+    type: [String],
+    description: 'Plain notes, e.g. which inputs were missing',
+  })
+  notes!: string[];
+}
+
 export class AiOutputsView {
   @ApiPropertyOptional({ nullable: true, type: Number, minimum: 0, maximum: 1 })
   pcaProbability!: number | null;
@@ -27,6 +45,11 @@ export class AiOutputsView {
   @ApiProperty({ type: [String] }) modulesUsed!: string[];
   @ApiProperty({ type: [SkippedModuleView] })
   modulesSkipped!: SkippedModuleView[];
+  @ApiProperty({
+    type: [ModuleResultView],
+    description: "Each module's own result (research models, ADR-015)",
+  })
+  moduleResults!: ModuleResultView[];
 }
 
 export class ExplanationView {

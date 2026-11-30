@@ -302,6 +302,13 @@ enum ImagingModality {
   CT
 }
 
+/// MRI sequences of a whole exam sent to the AI as volume files (ADR-015).
+enum MriSequence {
+  T2W
+  ADC
+  DWI_HBV
+}
+
 enum FileStatus {
   UPLOADING
   QUARANTINED
@@ -316,6 +323,8 @@ model ImagingStudy {
   id                String          @id @default(uuid()) @db.Uuid
   patientId         String          @map("patient_id") @db.Uuid
   modality          ImagingModality
+  /// For an MRI volume file (.mha, .nii, .nii.gz): which sequence it is.
+  sequence          MriSequence?
   storageKey        String          @unique @map("storage_key")
   sha256            String
   sizeBytes         BigInt          @map("size_bytes")

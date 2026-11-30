@@ -45,10 +45,27 @@ export class AiBrokerService {
     return this.config.ai.serviceToken.length > 0;
   }
 
-  async infer(request: InferenceRequest): Promise<InferenceResult> {
+  async infer(
+    request: InferenceRequest,
+    files: { key: string; data: Buffer }[] = [],
+  ): Promise<InferenceResult> {
+    let payload: string | FormData = JSON.stringify(request);
+    if (files.length > 0) {
+      // Contract v0.7: the JSON request plus one part per MRI volume.
+      const form = new FormData();
+      form.append('request', payload);
+      for (const f of files) {
+        form.append(
+          f.key,
+          new Blob([new Uint8Array(f.data)]),
+          f.key.split('/').pop(),
+        );
+      }
+      payload = form;
+    }
     const body = await this.call('/v1/infer', {
       method: 'POST',
-      body: JSON.stringify(request),
+      body: payload,
     });
     const parsed = inferenceResultSchema.safeParse(body);
     if (!parsed.success || parsed.data.jobId !== request.jobId) {
@@ -124,7 +141,10 @@ export class AiBrokerService {
         ...init,
         headers: {
           Authorization: `Bearer ${this.config.ai.serviceToken}`,
-          'Content-Type': 'application/json',
+          // A multipart body sets its own Content-Type (with the boundary).
+          ...(typeof init.body === 'string'
+            ? { 'Content-Type': 'application/json' }
+            : {}),
           Accept: 'application/json',
         },
         signal: AbortSignal.timeout(timeoutMs),

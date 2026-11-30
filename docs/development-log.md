@@ -1500,3 +1500,12 @@ The owner finished training four models in Kaggle notebooks on the public PI-CAI
 **Checked against the owner's files:** the converted preprocessing equals a scikit-learn refit on the notebook's training split (largest difference 3e-14); the clinical cleaning reproduces the notebook's features on 1,438 exams (4e-16); the fusion equals XGBoost's own classifier on all 1,500 exams (difference 0); Shapley values and TreeSHAP add up to each prediction. Sanity AUCs on all exams (the models trained on most of them): ANN 0.891, fusion 0.885 with MRI and 0.743 without, against the cross-validation 0.870, 0.866 and 0.738.
 
 **Checks:** AI gate passed: 131 tests (1 skipped: live Claude), coverage 91.7%, ruff, mypy strict, pip-audit clean. Still to do: the backend and app for MRI volumes and module results, storing the accuracy figures, the no-MRI ANN, and the check on PI-CAI exams.
+
+## 2026-11-30 (later): The backend sends whole MRI exams to the trained models
+
+- **Uploads:** an MRI exam can now be uploaded as three volume files, MetaImage (`.mha`) or NIfTI (`.nii`, `.nii.gz`), each with its `sequence` (T2W, ADC or DWI_HBV). The type is recognised from the bytes. A volume needs a sequence and must be MRI; a sequence on any other file is refused.
+- **De-identification (NFR-10):** the AI copy of a volume keeps only the image and its grid. For `.mha`, every header line except the grid keys is dropped, and a header that points at another file is refused. For NIfTI, the free-text fields are cleared and the header extensions removed; `.nii.gz` is unpacked with a 512 MB cap. The audit lists what was removed (names only). New column `imaging_studies.sequence` (migration `20261130120000_imaging_mri_sequence`).
+- **Analysis:** the request carries the newest volume of each sequence. When the job runs, the de-identified volumes are read from storage and sent as multipart parts (AI contract v0.7). Each module's own result (`moduleResults`) is stored and shown in the report. The default `AI_TIMEOUT_MS` is now 180,000: an MRI exam takes about a minute on a processor.
+- **Dependencies:** advisories published since October: `zod` 4.6.7, `@nestjs/swagger` 11.4.8, `npm audit fix` (multer, body-parser, qs), and an override `effect` 3.22.5 under Prisma's config loader (ReDoS, GHSA-7589-6fvf-x4pw).
+
+**Checks:** backend gate 338 unit and 20 end-to-end tests, npm audit clean; database gate (Docker running) 47 suites, 602 tests, including the new volume upload rules and a whole exam sent as multipart.

@@ -203,3 +203,33 @@ export function makeSyntheticTiff(): Buffer {
 export function makeNotAnImage(): Buffer {
   return Buffer.from('This is plain text, not an image.\n', 'utf8');
 }
+
+/** Planted in a volume's header; none of it may reach the AI copy. */
+export const SYNTHETIC_VOLUME_IDENTIFIERS = {
+  name: 'SYNTHETIC^VOLUME',
+  id: 'SYNTHETIC-VOL-0000',
+};
+
+/**
+ * A MetaImage (.mha) MRI volume, 8 x 8 x 2 bytes, as in the PI-CAI data (ADR-015),
+ * with header lines that identify a (made-up) person.
+ */
+export function makeSyntheticMha(dataFile = 'LOCAL'): Buffer {
+  const header = [
+    'ObjectType = Image',
+    'NDims = 3',
+    'BinaryData = True',
+    'BinaryDataByteOrderMSB = False',
+    'TransformMatrix = 1 0 0 0 1 0 0 0 1',
+    'Offset = 0 0 0',
+    'ElementSpacing = 0.5 0.5 3',
+    'DimSize = 8 8 2',
+    `PatientName = ${SYNTHETIC_VOLUME_IDENTIFIERS.name}`,
+    `0010|0020 = ${SYNTHETIC_VOLUME_IDENTIFIERS.id}`,
+    'ElementType = MET_UCHAR',
+    `ElementDataFile = ${dataFile}`,
+  ];
+  const pixels = Buffer.alloc(8 * 8 * 2);
+  for (let i = 0; i < pixels.length; i++) pixels[i] = i % 251;
+  return Buffer.concat([Buffer.from(`${header.join('\n')}\n`), pixels]);
+}

@@ -4564,6 +4564,43 @@
           "reason"
         ]
       },
+      "ModuleResultView": {
+        "type": "object",
+        "properties": {
+          "module": {
+            "type": "string",
+            "example": "ann_clinical"
+          },
+          "probability": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 1
+          },
+          "values": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            },
+            "example": {
+              "unet_lesion_ml": 0.25
+            },
+            "description": "Named numbers from the module, e.g. a lesion volume in mL"
+          },
+          "notes": {
+            "description": "Plain notes, e.g. which inputs were missing",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "module",
+          "values",
+          "notes"
+        ]
+      },
       "AiOutputsView": {
         "type": "object",
         "properties": {
@@ -4598,11 +4635,19 @@
             "items": {
               "$ref": "#/components/schemas/SkippedModuleView"
             }
+          },
+          "moduleResults": {
+            "description": "Each module's own result (research models, ADR-015)",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModuleResultView"
+            }
           }
         },
         "required": [
           "modulesUsed",
-          "modulesSkipped"
+          "modulesSkipped",
+          "moduleResults"
         ]
       },
       "ExplanationView": {
@@ -5398,10 +5443,19 @@
             "format": "uuid",
             "description": "Client-generated id; a retry with the same id never duplicates"
           },
+          "sequence": {
+            "type": "string",
+            "enum": [
+              "T2W",
+              "ADC",
+              "DWI_HBV"
+            ],
+            "description": "Required for an MRI volume file (.mha, .nii, .nii.gz): T2W, ADC or DWI_HBV (high b-value DWI). Not allowed for other files."
+          },
           "file": {
             "type": "string",
             "format": "binary",
-            "description": "DICOM for MRI and CT; DICOM, JPEG or PNG for TRUS. Send the other fields first."
+            "description": "DICOM for MRI and CT; DICOM, JPEG or PNG for TRUS; for the AI, an MRI exam as three volume files (MetaImage .mha or NIfTI .nii/.nii.gz). Send the other fields first."
           }
         },
         "required": [
@@ -5427,6 +5481,16 @@
               "TRUS",
               "CT"
             ]
+          },
+          "sequence": {
+            "type": "string",
+            "enum": [
+              "T2W",
+              "ADC",
+              "DWI_HBV"
+            ],
+            "nullable": true,
+            "description": "For an MRI volume file: which sequence it is"
           },
           "mimeType": {
             "type": "string",
@@ -5475,6 +5539,7 @@
           "id",
           "patientId",
           "modality",
+          "sequence",
           "mimeType",
           "sizeBytes",
           "sha256",
