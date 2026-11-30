@@ -4698,6 +4698,51 @@
           "hasImage"
         ]
       },
+      "EvaluationSummaryView": {
+        "type": "object",
+        "properties": {
+          "module": {
+            "type": "string",
+            "example": "xgboost_fusion"
+          },
+          "version": {
+            "type": "string",
+            "example": "picai-2026-11-19-e2"
+          },
+          "auc": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "auc95ci": {
+            "nullable": true,
+            "description": "95% range [low, high]",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "testSet": {
+            "type": "string",
+            "description": "Where the figures come from"
+          },
+          "cases": {
+            "type": "number"
+          },
+          "fairnessFlagged": {
+            "type": "boolean",
+            "description": "True when the AUC differs by more than 0.05 between groups (FR-11)"
+          }
+        },
+        "required": [
+          "module",
+          "version",
+          "auc",
+          "testSet",
+          "cases",
+          "fairnessFlagged"
+        ]
+      },
       "AiReportView": {
         "type": "object",
         "properties": {
@@ -4740,6 +4785,13 @@
           },
           "createdAt": {
             "type": "string"
+          },
+          "evaluations": {
+            "description": "Stored evaluations of the model versions used; empty until one is stored",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EvaluationSummaryView"
+            }
           }
         },
         "required": [
@@ -4750,7 +4802,8 @@
           "outputs",
           "explanations",
           "inputNotes",
-          "createdAt"
+          "createdAt",
+          "evaluations"
         ]
       },
       "AiJobView": {

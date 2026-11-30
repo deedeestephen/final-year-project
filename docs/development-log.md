@@ -1516,3 +1516,12 @@ The owner finished training four models in Kaggle notebooks on the public PI-CAI
 - **AI report:** research output gets the research disclaimer, a line that the models learnt from 1,500 MRI exams in three Dutch hospitals and have not been tested in Zambia, **Each part's result** (each model's score and notes), and the unit of the explanation numbers. No range is shown for research results.
 
 **Checks:** app gate passed: 309 tests, coverage 91.4%, APK build, OSV audit. New tests: upgrades from v1, v2 and v3 to v4, and a file queued at v3 still uploads; the queue sends the sequence; the form refuses a volume without its sequence and sends it once chosen; a research report shows the training note, each part's result, the notes and the units.
+
+## 2026-11-30 (later): Accuracy figures from the owner's results
+
+- `python -m app.research.evaluation` writes one evaluation file per model version into `4-ai-intelligence-layer/model-registry/evaluations`. The source is the notebooks' out-of-fold predictions, where each of the 1,500 exams is scored by a model that never saw it. The AUC is recomputed and must equal the notebook's own figure: ANN 0.870, ResNet-50 0.793, U-Net lesion detection 0.688, fusion 0.866 (0.738 without MRI). The 95% range uses the notebooks' bootstrap. Sensitivity and specificity are taken at the notebooks' 92%-sensitivity cut-off. The files also hold AUCs by hospital and by age group, and the leave-one-hospital-out results. A test checks that the committed files equal a fresh run.
+- `npm run ai:evaluation` (backend) checks a file's shape and stores it on its model version, with an audit entry `ai_model.evaluation_stored`. A different stored evaluation is replaced only with `--replace`, and a mock model is refused. It was run on this PC's development database.
+- The AI report shows each used model's AUC with its range and test set, and the fairness warning. The fusion is flagged (AUC 0.77 at PCNN, 0.91 at ZGT). A model without a stored evaluation still says so.
+- Timing on this laptop (real networks, typical exam size): loading 22.5 s once, then about 41 s an exam (performance.md).
+
+**Checks:** backend gate passed (338 unit, 20 end-to-end tests; OpenAPI regenerated); the AI database test stores the real fusion file and finds it in a research report; AI gate 133 tests, 1 skipped; app gate 309 tests, coverage 91.4%.

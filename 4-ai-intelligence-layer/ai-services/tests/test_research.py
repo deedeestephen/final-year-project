@@ -532,3 +532,34 @@ def test_the_catalog_pins_every_installed_file() -> None:
     names = {s.installed for s in catalog.SOURCES if s.installed}
     assert names == set(catalog.INSTALLED)
     assert all(len(d) == 64 for d in catalog.INSTALLED.values())
+
+
+# --- evaluation files from the owner's stored results ---------------------------------
+
+
+def test_the_auc_counts_ties_as_half_and_the_range_is_reproducible() -> None:
+    from app.research.evaluation import at_threshold, auc, auc_ci, by_group
+
+    y = np.array([0, 0, 1, 1, 0, 1])
+    p = np.array([0.1, 0.5, 0.5, 0.9, 0.2, 0.7])
+    assert auc(y, p) == pytest.approx(8.5 / 9)  # one tied pair counts as half
+    assert auc_ci(y, p) == auc_ci(y, p)  # seed 42, as in the notebooks
+    figures = at_threshold(y, p, 0.5)
+    assert figures == {"threshold": 0.5, "sensitivity": 1.0, "specificity": pytest.approx(0.6667)}
+    groups = by_group(y, p, np.array(["A", "A", "A", "B", "B", "B"]), ("A", "B", "C"))
+    assert groups["C"] == {"auc": None, "cases": 0}
+    assert groups["A"]["cases"] == 3
+
+
+SOURCES_PRESENT = (
+    Path.home() / "Downloads" / "AI Models" / "model5_results_20261119_1406.zip"
+).is_file()
+
+
+@pytest.mark.skipif(not SOURCES_PRESENT, reason="the owner's result files are not on this machine")
+def test_the_committed_evaluation_files_are_what_the_results_give() -> None:
+    from app.research.evaluation import REGISTRY_DIR, build
+
+    for module, body in build().items():
+        committed = json.loads((REGISTRY_DIR / f"{module}@{body['version']}.json").read_text())
+        assert committed == json.loads(json.dumps(body))

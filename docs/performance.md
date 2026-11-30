@@ -136,6 +136,20 @@ Results files: `var/perf/phase17-2026-10-01T11-27-52-714Z.json`, `…T11-45-45-1
 
 As shipped, no question needed that fallback at this load. The one-slot run shows what the fallback is for: on a machine that cannot keep up, half the questions get keyword answers, but every answer still comes within a second.
 
+### The trained models (ADR-015)
+
+Measured on 30 November 2026 on the same laptop (8 processor threads; the models use 4), with the real networks on a typical exam size (scratch timing, `torch` on the processor):
+
+| Step | Time |
+|---|---|
+| Loading the 11 networks (once, on the first analysis) | 22.5 s |
+| Prostate outline, 24 slices of 256 × 256 | 8.5 s |
+| Lesion outline, 5 fold models × 20 slices of 192 × 192 | 19.7 s |
+| ResNet-50, 5 fold models × 20 slices | 12.4 s |
+| **One exam, after the first** | **about 41 s** |
+
+Reading and resampling the three volumes adds a few seconds. The clinical ANN and the fusion take milliseconds. An analysis is queued by the backend and runs in the background, so nobody waits on a screen; `AI_TIMEOUT_MS` is 180,000 and one analysis runs at a time in the AI service. A GPU would cut this to a few seconds; none is needed.
+
 ### Why bulk sync is slow: the audit chain
 
 In every run, the 100 phones in the sync stress finished at almost the same moment. P50, P95 and the maximum are within a fraction of a second of each other, which points to one shared queue. A sampler read PostgreSQL's `pg_stat_activity` every 100 ms during a sync-only run (`PERF_ONLY=sync`). Of all samples of the run's busy database sessions:

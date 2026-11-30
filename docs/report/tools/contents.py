@@ -71,7 +71,7 @@ CODE = [
     Code("backend-login", B + "src/services/auth/auth.service.ts", r"^  async login\(", 65, "typescript"),
     Code("tls-nginx", "2-api-gateway/reverse-proxy/nginx.conf", r"^  server \{", 34, "nginx", after=r"return 301"),
     Code("backend-ai-request", B + "src/services/ai/ai.service.ts", r"^  async request\(", 39, "typescript"),
-    Code("ai-router", A + "router.py", r"    def infer\(self", 34, "python"),
+    Code("ai-router", A + "router.py", r"^    def infer\(", 34, "python"),
     Code("backend-fairness", B + "src/services/ai/fairness.ts", r"^export function fairnessFrom", 40, "typescript"),
     Code("fhir-safe-harbor", B + "src/services/fhir/deidentify.ts", r"^export const SAFE_HARBOR", 30, "typescript"),
     Code("backend-push-outbox", B + "src/services/notifications/push/push-outbox.service.ts",

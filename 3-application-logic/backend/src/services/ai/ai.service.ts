@@ -48,9 +48,11 @@ import type {
   AiJobView,
   AiModelView,
   AiReportView,
+  EvaluationSummaryView,
   EvaluationView,
   ExplanationView,
 } from './ai.dto';
+import { evaluationFileSchema } from './evaluation-file';
 import { InProcessJobQueue, type JobQueue } from './job-queue';
 
 /** The last few validated files of each kind are sent; enough for one analysis. */
@@ -404,6 +406,7 @@ export class AiService implements OnModuleInit, OnModuleDestroy {
     return toJobView(job, {
       ...this.toReportView(stored),
       inputNotes: toStringList(job.inputNotes),
+      evaluations: await this.evaluationSummaries(stored.modelVersions),
     });
   }
 
@@ -748,7 +751,37 @@ export class AiService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
-  private toReportView(r: StoredReport): Omit<AiReportView, 'inputNotes'> {
+  /** The stored evaluations of the model versions a report used, in the same order. */
+  private async evaluationSummaries(
+    modelVersions: Record<string, string>,
+  ): Promise<EvaluationSummaryView[]> {
+    const pairs = Object.entries(modelVersions);
+    if (pairs.length === 0) return [];
+    const rows = await this.prisma.aiModel.findMany({
+      where: { OR: pairs.map(([name, version]) => ({ name, version })) },
+    });
+    const summaries: EvaluationSummaryView[] = [];
+    for (const [name, version] of pairs) {
+      const row = rows.find((r) => r.name === name && r.version === version);
+      const parsed = evaluationFileSchema.safeParse(row?.evaluation);
+      if (!row || !parsed.success) continue;
+      const e = parsed.data;
+      summaries.push({
+        module: name,
+        version,
+        auc: e.overall.auc,
+        auc95ci: e.overall.auc95ci ?? null,
+        testSet: e.testSet.name,
+        cases: e.testSet.cases,
+        fairnessFlagged: fairnessFrom(row.evaluation)?.flagged ?? false,
+      });
+    }
+    return summaries;
+  }
+
+  private toReportView(
+    r: StoredReport,
+  ): Omit<AiReportView, 'inputNotes' | 'evaluations'> {
     const explanations = r.explanations.map(toExplanationView);
     return {
       provenance: r.provenance,

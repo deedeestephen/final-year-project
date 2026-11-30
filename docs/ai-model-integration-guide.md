@@ -1,5 +1,7 @@
 # Integrating the trained models (from Kaggle to the app)
 
+> **Status, 30 November 2026 ([ADR-015](decisions/ADR-015-owner-trained-research-models.md)):** the owner's Models 1, 2, 3 and 5 are integrated (`app/research/`). Their evaluation files are in `4-ai-intelligence-layer/model-registry/evaluations`, made by `python -m app.research.evaluation` from the notebooks' stored out-of-fold results and stored with `npm run ai:evaluation` (audited). Model 4 (histopathology) is still a mock that never runs. The rest of this guide is how any later model is added.
+
 This is for when the five models are trained. The rest of the system is already built around them:
 - the backend AI broker
 - the job queue
@@ -58,7 +60,7 @@ The `byGroup` figures feed the fairness check (FR-11) in `GET /api/v1/ai/models/
 - For each dimension it compares the AUC of the groups and **flags a gap above 0.05**, the proposal's threshold for remediation.
 - A group with fewer than **30 test cases**, or with a missing AUC or case count, is listed with the reason and left out of the comparison. So always store `cases`, and if a group has very few cases, store the count rather than leaving the group out.
 
-**When the first real evaluation is stored:** the app's AI report still shows a fixed "Evaluation data not yet available." line. It should then fetch each model's evaluation and show the figures and any fairness flag. This is part of switching off the mocks.
+**In the app:** the AI report shows, for each model version used, the stored AUC with its 95% range and the test set, and a warning when the fairness check flags a gap; a version without a stored evaluation still says "evaluation data not yet available".
 
 ## 4. How it plugs in (developer steps)
 1. Add the model folder under `ai-services/models/<module>/<version>/`. Large weights stay out of git (use git LFS or a download step). A model file is never committed with patient data inside.
@@ -66,7 +68,7 @@ The `byGroup` figures feed the fairness check (FR-11) in `GET /api/v1/ai/models/
 3. Write the real explainer (`app/explain/base.py`, `Explainer` protocol) that returns a PNG `artifact` or SHAP `values`.
 4. Register them in `default_router()` (`app/router.py`) in place of the mocks. A module without a trained model keeps its mock (still labelled).
 5. The file itself: the backend sends storage keys. The AI service will need read access to the same object storage (MinIO/S3) with a **read-only** key. This is the one new setting.
-6. Store `evaluation.json` in `ai_models.evaluation` for that model version (an admin step, audited).
+6. Store `evaluation.json` in `ai_models.evaluation` for that model version: `npm run ai:evaluation -- <file>` in the backend (audited; a different stored evaluation is replaced only with `--replace`).
 7. Add the heavy dependencies (`onnxruntime`, `xgboost`, `shap`, `numpy`) to `pyproject.toml`, and add tests that run each model on synthetic inputs.
 
 The disclaimer changes automatically: a result made only by research models carries the research disclaimer instead of "DEVELOPMENT MOCK DATA — NOT A CLINICAL RESULT." Any remaining mock module keeps the whole result labelled MOCK.

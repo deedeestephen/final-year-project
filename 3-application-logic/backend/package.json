@@ -32,6 +32,7 @@
     "perf:report": "ts-node --transpile-only test/performance/report.ts",
     "openapi:export": "ts-node --transpile-only tools/export-openapi.ts",
     "openapi:check": "ts-node --transpile-only tools/export-openapi.ts --check",
+    "ai:evaluation": "ts-node --transpile-only tools/store-evaluation.ts",
     "access:matrix": "ts-node --transpile-only tools/access-matrix.ts",
     "access:matrix:check": "ts-node --transpile-only tools/access-matrix.ts --check",
     "fixtures": "ts-node --transpile-only tools/make-synthetic-fixtures.ts",

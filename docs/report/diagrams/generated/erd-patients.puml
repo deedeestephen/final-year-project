@@ -81,6 +81,7 @@ entity "imaging_studies" as imaging_studies #fdf2f8 {
   --
   * patient_id : uuid <<FK>>
   * modality : ImagingModality
+    sequence : MriSequence
   * storage_key : text <<UQ>>
   * sha256 : text
   * size_bytes : bigint
@@ -175,6 +176,11 @@ enum ImagingModality {
   MRI
   TRUS
   CT
+}
+enum MriSequence {
+  T2W
+  ADC
+  DWI_HBV
 }
 enum RegionClass {
   URBAN

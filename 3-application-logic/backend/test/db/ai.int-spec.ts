@@ -15,6 +15,10 @@ import request from 'supertest';
 import { createMongoClient } from '../../src/persistence/mongo/client';
 import { AiService } from '../../src/services/ai/ai.service';
 import {
+  EvaluationFileError,
+  storeEvaluation,
+} from '../../src/services/ai/evaluation-file';
+import {
   SYNTHETIC_VOLUME_IDENTIFIERS,
   makeSyntheticDicom,
   makeSyntheticMha,
@@ -596,6 +600,85 @@ describe('AI analysis jobs through the broker (real database, fake AI service)',
         values: { unet_lesion_maxprob: 0.81, unet_lesion_ml: 0.42 },
       }),
       expect.objectContaining({ module: 'xgboost_fusion', probability: 0.38 }),
+    ]);
+  });
+
+  it("stores the evaluation from the owner's results and shows it in the report (ADR-015)", async () => {
+    const file = path.join(
+      __dirname,
+      '../../../../4-ai-intelligence-layer/model-registry/evaluations/xgboost_fusion@picai-2026-11-19-e2.json',
+    );
+    const raw = readFileSync(file, 'utf8');
+    const name = path.basename(file);
+    // Another test may have stored it already in this database run.
+    await prisma.aiModel.deleteMany({
+      where: { name: 'xgboost_fusion', version: 'picai-2026-11-19-e2' },
+    });
+    const first = await storeEvaluation(prisma, raw, name);
+    expect(first.outcome).toBe('stored');
+    expect((await storeEvaluation(prisma, raw, name)).outcome).toBe(
+      'unchanged',
+    );
+
+    // A different evaluation is never stored over it by accident.
+    const changed = raw.replace('"auc": 0.8661', '"auc": 0.9');
+    await expect(storeEvaluation(prisma, changed, name)).rejects.toThrow(
+      /already has a different evaluation/,
+    );
+    await expect(
+      storeEvaluation(prisma, '{"model": "x"}', 'broken.json'),
+    ).rejects.toThrow(EvaluationFileError);
+    // A development mock has no accuracy.
+    await prisma.aiModel.upsert({
+      where: { name_version: { name: 'ann_clinical', version: 'mock-0.1' } },
+      create: {
+        name: 'ann_clinical',
+        architecture: 'ANN',
+        version: 'mock-0.1',
+        provenance: 'MOCK',
+      },
+      update: {},
+    });
+    const mock = raw
+      .replace('"model": "xgboost_fusion"', '"model": "ann_clinical"')
+      .replace('"architecture": "XGBOOST_FUSION"', '"architecture": "ANN"')
+      .replace('"version": "picai-2026-11-19-e2"', '"version": "mock-0.1"');
+    await expect(storeEvaluation(prisma, mock, 'mock.json')).rejects.toThrow(
+      /development mock/,
+    );
+
+    const audit = await prisma.auditLog.findFirstOrThrow({
+      where: { entityId: first.modelId, action: 'ai_model.evaluation_stored' },
+    });
+    expect(audit.details).toMatchObject({ auc: 0.8661, cases: 1500 });
+
+    // A research report that used this version now shows its figures.
+    behaviour = 'research';
+    const patientId = await newPatient({ consent: true, record: true });
+    await requestJob(patientId).expect(202);
+    await idle();
+    const jobs = await http()
+      .get(`/api/v1/patients/${patientId}/ai-jobs`)
+      .set(as(clinician))
+      .expect(200);
+    const report = await http()
+      .get(`/api/v1/ai-jobs/${(jobs.body as JobBody[])[0].id}`)
+      .set(as(clinician))
+      .expect(200);
+    const evaluations = (
+      report.body as { report: { evaluations: Record<string, unknown>[] } }
+    ).report.evaluations;
+    expect(evaluations).toEqual([
+      {
+        module: 'xgboost_fusion',
+        version: 'picai-2026-11-19-e2',
+        auc: 0.8661,
+        auc95ci: [0.8474, 0.882],
+        testSet: expect.stringContaining('out-of-fold') as string,
+        cases: 1500,
+        // The AUC differs by hospital (0.77 to 0.91): flagged, as FR-11 asks.
+        fairnessFlagged: true,
+      },
     ]);
   });
 

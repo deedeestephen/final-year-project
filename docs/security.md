@@ -53,6 +53,12 @@ test demonstrates it (tracked in [requirements-traceability.md](requirements-tra
   dates keep the year; UIDs get keyed replacements; private attributes blanked; pixels untouched); JPEG/PNG metadata is
   removed. Scans flagged "burned-in annotation", and all slides (label images, R-1), are not sent to the AI, and the
   clinician sees why. See [security-review.md](security-review.md).
+- **MRI volumes (ADR-015):** `.mha`, `.nii` and `.nii.gz` are recognised by their bytes and accepted only for MRI with
+  a sequence. The AI copy keeps only the image and its grid: every MetaImage header line except the grid keys is
+  dropped, NIfTI free-text fields are cleared and header extensions removed. A `.mha` header that points at another
+  file (`ElementDataFile` other than `LOCAL`) is refused, by the backend and again by the AI service, so neither ever
+  reads a file named by an upload. `.nii.gz` is unpacked with a 512 MB cap; the AI service takes at most 3 files of
+  256 MB.
 
 ## Secrets
 - Secrets only come from environment variables / a secret manager. `.env` is git-ignored and `.env.example` holds
@@ -63,6 +69,14 @@ test demonstrates it (tracked in [requirements-traceability.md](requirements-tra
 - Every AI output has `provenance` (`MOCK` or `RESEARCH_MODEL`), `modelVersion` and a disclaimer. Mock output is always shown
   with "DEVELOPMENT MOCK DATA — NOT A CLINICAL RESULT."
 - Performance metrics are shown only from stored evaluation records; otherwise the UI says "Evaluation data not yet available."
+- **The trained research models (ADR-015):**
+  - Every model file has a pinned SHA-256 sum, checked when it is installed and again before it is loaded; a file that
+    differs is refused. Keras models load in safe mode, so no saved Python code runs.
+  - The scikit-learn preprocessing pickle is opened once, by the installer, with an unpickler that accepts only the
+    scikit-learn and NumPy classes it contains (a test proves a pickle calling `os.system` is refused without running);
+    the service reads JSON only. XGBoost's own JSON format is used for the fusion.
+  - Research results carry the research disclaimer and no invented interval. Accuracy figures come only from the owner's
+    stored out-of-fold results, stored per model version by an audited command; a mock model can never get one.
 - The chatbot never claims to diagnose, answers only from retrieved sources with citations, and treats retrieved text as
   data, not instructions.
 - **How that is enforced (Phase 13, ADR-009):**

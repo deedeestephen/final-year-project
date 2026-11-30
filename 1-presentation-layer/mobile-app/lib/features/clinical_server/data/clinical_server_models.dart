@@ -177,6 +177,41 @@ class AiModuleResult {
   final List<String> notes;
 }
 
+/// A model version's stored evaluation, in short (ADR-015).
+class AiEvaluationSummary {
+  const AiEvaluationSummary({
+    required this.module,
+    required this.auc,
+    required this.testSet,
+    required this.cases,
+    this.auc95ci,
+    this.fairnessFlagged = false,
+  });
+
+  factory AiEvaluationSummary.fromJson(Map<String, dynamic> j) {
+    final ci = j['auc95ci'] as List<dynamic>?;
+    return AiEvaluationSummary(
+      module: j['module'] as String,
+      auc: (j['auc'] as num).toDouble(),
+      auc95ci: ci == null
+          ? null
+          : ((ci[0] as num).toDouble(), (ci[1] as num).toDouble()),
+      testSet: j['testSet'] as String,
+      cases: (j['cases'] as num).toInt(),
+      fairnessFlagged: j['fairnessFlagged'] as bool? ?? false,
+    );
+  }
+
+  final String module;
+  final double auc;
+  final (double, double)? auc95ci;
+  final String testSet;
+  final int cases;
+
+  /// The AUC differs by more than 0.05 between groups (FR-11).
+  final bool fairnessFlagged;
+}
+
 class AiReport {
   const AiReport({
     required this.provenance,
@@ -188,6 +223,7 @@ class AiReport {
     required this.explanations,
     this.inputNotes = const [],
     this.moduleResults = const [],
+    this.evaluations = const [],
     this.pcaProbability,
     this.probabilityInterval,
     this.gleasonGradeGroup,
@@ -229,6 +265,12 @@ class AiReport {
       ],
       inputNotes: ((j['inputNotes'] as List<dynamic>?) ?? const [])
           .cast<String>(),
+      evaluations: [
+        for (final e
+            in ((j['evaluations'] as List<dynamic>?) ?? const [])
+                .cast<Map<String, dynamic>>())
+          AiEvaluationSummary.fromJson(e),
+      ],
     );
   }
 
@@ -247,6 +289,9 @@ class AiReport {
 
   /// Each module's own score and notes (empty for older reports and mocks).
   final List<AiModuleResult> moduleResults;
+
+  /// Stored evaluations of the model versions used; empty until one is stored.
+  final List<AiEvaluationSummary> evaluations;
   final List<AiExplanation> explanations;
 }
 

@@ -1,0 +1,54 @@
+{
+  "model": "resnet50_imaging",
+  "architecture": "RESNET50",
+  "version": "picai-2026-11-19-e1",
+  "testSet": {
+    "name": "PI-CAI public training set: out-of-fold predictions, 5-fold patient-grouped cross-validation",
+    "cases": 1500,
+    "positives": 425,
+    "source": "PI-CAI (Saha et al., 2024), three Dutch hospitals: PCNN, RUMC, ZGT",
+    "notebook": "model2_resnet50_kaggle.ipynb"
+  },
+  "overall": {
+    "auc": 0.7929,
+    "auc95ci": [
+      0.7668,
+      0.8175
+    ],
+    "threshold": 0.3993,
+    "sensitivity": 0.92,
+    "specificity": 0.427
+  },
+  "byGroup": {
+    "hospital": {
+      "PCNN": {
+        "auc": 0.6773,
+        "cases": 350
+      },
+      "RUMC": {
+        "auc": 0.8155,
+        "cases": 800
+      },
+      "ZGT": {
+        "auc": 0.8352,
+        "cases": 350
+      }
+    },
+    "age": {
+      "<50": {
+        "auc": 0.6379,
+        "cases": 31
+      },
+      "50-64": {
+        "auc": 0.8077,
+        "cases": 600
+      },
+      ">=65": {
+        "auc": 0.7806,
+        "cases": 869
+      }
+    }
+  },
+  "method": "Each exam scored by the fold model that never saw it; the app averages the five fold models.",
+  "notes": "Internal validation: every exam was scored by a model that never saw it, but the settings were chosen on the same data, so the figures may be slightly optimistic. Trained and tested on Dutch hospitals only; not validated on Zambian patients or scanners."
+}

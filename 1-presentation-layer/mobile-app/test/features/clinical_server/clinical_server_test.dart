@@ -400,6 +400,19 @@ void main() {
         },
       ],
       'inputNotes': [],
+      'evaluations': [
+        {
+          'module': 'xgboost_fusion',
+          'version': 'picai-2026-11-19-e2',
+          'auc': 0.8661,
+          'auc95ci': [0.8474, 0.882],
+          'testSet':
+              'PI-CAI public training set: out-of-fold predictions, 5-fold '
+              'patient-grouped cross-validation',
+          'cases': 1500,
+          'fairnessFlagged': true,
+        },
+      ],
     };
     backend.routes['GET $patientPath/ai-jobs'] = (_) async =>
         FakeResponse(200, [job]);
@@ -422,6 +435,19 @@ void main() {
     await tester.reveal('ai.report.explanations');
     expect(find.textContaining('log-odds'), findsOneWidget);
     expect(find.text('PSA density: +0.41'), findsOneWidget);
+    await tester.reveal('ai.report.evaluation');
+    expect(
+      find.textContaining('AUC 0.87 (95% range 0.85–0.88) on 1500 exams'),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const Key('ai.report.fairness.xgboost_fusion')),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Clinical values (ANN): evaluation data not yet available.'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('AI analysis explains why it cannot be requested yet', (

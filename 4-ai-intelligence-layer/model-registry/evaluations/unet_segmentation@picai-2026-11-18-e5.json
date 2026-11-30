@@ -1,0 +1,61 @@
+{
+  "model": "unet_segmentation",
+  "architecture": "UNET",
+  "version": "picai-2026-11-18-e5",
+  "testSet": {
+    "name": "PI-CAI public training set: out-of-fold predictions, 5-fold patient-grouped cross-validation",
+    "cases": 1500,
+    "positives": 425,
+    "source": "PI-CAI (Saha et al., 2024), three Dutch hospitals: PCNN, RUMC, ZGT",
+    "notebook": "model-1.ipynb"
+  },
+  "overall": {
+    "auc": 0.6877,
+    "auc95ci": [
+      0.6528,
+      0.7188
+    ],
+    "measure": "Exam-level detection: the highest lesion probability inside the prostate"
+  },
+  "byGroup": {
+    "hospital": {
+      "PCNN": {
+        "auc": 0.6302,
+        "cases": 350
+      },
+      "RUMC": {
+        "auc": 0.6896,
+        "cases": 800
+      },
+      "ZGT": {
+        "auc": 0.7574,
+        "cases": 350
+      }
+    },
+    "age": {
+      "<50": {
+        "auc": 0.7931,
+        "cases": 31
+      },
+      "50-64": {
+        "auc": 0.7171,
+        "cases": 600
+      },
+      ">=65": {
+        "auc": 0.6715,
+        "cases": 869
+      }
+    }
+  },
+  "segmentation": {
+    "prostate": {
+      "data": "Medical Segmentation Decathlon prostate, 32 scans, 3-fold cross-validation (experiment E5)",
+      "dice": 0.8844,
+      "iou": 0.7949,
+      "sensitivity": 0.8949,
+      "precision": 0.8802,
+      "specificity": 0.9926
+    }
+  },
+  "notes": "Internal validation: every exam was scored by a model that never saw it, but the settings were chosen on the same data, so the figures may be slightly optimistic. Trained and tested on Dutch hospitals only; not validated on Zambian patients or scanners."
+}

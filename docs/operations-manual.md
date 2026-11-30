@@ -471,12 +471,22 @@ A separate Python program (FastAPI) in `4-ai-intelligence-layer/ai-services`. On
 
 | Route | What it does |
 |---|---|
-| `GET /v1/health` | says it is up, that the models are **development mocks**, whether Claude writes chat answers, and how chat passages are found |
+| `GET /v1/health` | says it is up, whether the models are your **trained research models** or **development mocks**, whether Claude writes chat answers, and how chat passages are found |
 | `GET /v1/models` | the list of models and their versions |
-| `POST /v1/infer` | runs an analysis (MRI, slide, risk score) |
+| `POST /v1/infer` | runs an analysis; the MRI volumes come as multipart parts (contract v0.7) |
 | `POST /v1/chat/answer` | finds the reviewed passages for a question and returns the answer |
 
-**The models are mocks.** No trained model exists yet, so the service returns labelled development data (*"DEVELOPMENT MOCK DATA — NOT A CLINICAL RESULT"*), and the app shows that label. When real models are trained, only this service changes: see [ai-model-integration-guide.md](ai-model-integration-guide.md).
+**The models ([ADR-015](decisions/ADR-015-owner-trained-research-models.md)).** Your four trained models run here once they are installed: the U-Net (prostate and lesion outlines), the ResNet-50 (MRI slices), the clinical ANN and the XGBoost fusion. Without them the service falls back to labelled development mocks (*"DEVELOPMENT MOCK DATA — NOT A CLINICAL RESULT"*). Model 4 (histopathology) was not trained.
+
+| What | How |
+|---|---|
+| Install the libraries (once, about 1 GB) | `.venv\Scripts\python -m pip install -e ".[dev,research]"` |
+| Install the models (once, about 1.2 GB, from `Downloads\AI Models`) | `.venv\Scripts\python -m app.research.install`; every file is checked against its pinned SHA-256 sum |
+| Check | `GET /v1/health` says `"mode": "research-model"` after a restart (`dev-down.ps1`, `dev-up.ps1`) |
+| Use the mocks on purpose | `AI_MODELS=mock` in `.env` (`research` refuses to start without the models) |
+| Accuracy figures | `python -m app.research.evaluation` writes them from your notebooks' stored results into `4-ai-intelligence-layer/model-registry/evaluations`; then `npm run ai:evaluation` in the backend stores them per model version (audited). The report shows them. |
+
+An MRI exam is three volume files (T2W, ADC, high b-value DWI). The first analysis after a start loads the networks (about 23 s on this laptop); an exam then takes about 41 s, so `AI_TIMEOUT_MS` is 180,000. One analysis runs at a time.
 
 **Commands** (in `4-ai-intelligence-layer\ai-services`):
 

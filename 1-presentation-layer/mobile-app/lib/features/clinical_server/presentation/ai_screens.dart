@@ -436,13 +436,53 @@ class _ReportView extends StatelessWidget {
           ),
         ),
         const SizedBox(height: AppSizes.sm),
-        ClinicalCard(
-          child: Text(
-            'Accuracy figures: Evaluation data not yet available.',
+        if (r.evaluations.isEmpty)
+          ClinicalCard(
+            child: Text(
+              'Accuracy figures: Evaluation data not yet available.',
+              key: const Key('ai.report.evaluation'),
+              style: theme.textTheme.bodyMedium,
+            ),
+          )
+        else
+          ClinicalCard(
             key: const Key('ai.report.evaluation'),
-            style: theme.textTheme.bodyMedium,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Accuracy figures', style: theme.textTheme.titleMedium),
+                for (final e in r.evaluations) ...[
+                  const SizedBox(height: AppSizes.sm),
+                  Text(
+                    aiModuleLabels[e.module] ?? e.module,
+                    style: theme.textTheme.titleSmall,
+                  ),
+                  Text(
+                    'AUC ${e.auc.toStringAsFixed(2)}'
+                    '${e.auc95ci == null ? '' : ' (95% range ${e.auc95ci!.$1.toStringAsFixed(2)}–${e.auc95ci!.$2.toStringAsFixed(2)})'}'
+                    ' on ${e.cases} exams: ${e.testSet}.',
+                    style: theme.textTheme.bodyMedium,
+                  ),
+                  if (e.fairnessFlagged)
+                    Text(
+                      'The accuracy differs between hospitals or age groups '
+                      'by more than 0.05: interpret with care.',
+                      key: Key('ai.report.fairness.${e.module}'),
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                ],
+                for (final m in r.modulesUsed)
+                  if (!r.evaluations.any((e) => e.module == m)) ...[
+                    const SizedBox(height: AppSizes.sm),
+                    Text(
+                      '${aiModuleLabels[m] ?? m}: evaluation data not yet '
+                      'available.',
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                  ],
+              ],
+            ),
           ),
-        ),
       ],
     );
   }

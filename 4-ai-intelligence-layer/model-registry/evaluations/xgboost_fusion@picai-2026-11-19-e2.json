@@ -1,0 +1,83 @@
+{
+  "model": "xgboost_fusion",
+  "architecture": "XGBOOST_FUSION",
+  "version": "picai-2026-11-19-e2",
+  "testSet": {
+    "name": "PI-CAI public training set: out-of-fold predictions, 5-fold patient-grouped cross-validation",
+    "cases": 1500,
+    "positives": 425,
+    "source": "PI-CAI (Saha et al., 2024), three Dutch hospitals: PCNN, RUMC, ZGT",
+    "notebook": "model 5 (results files)"
+  },
+  "overall": {
+    "auc": 0.8661,
+    "auc95ci": [
+      0.8474,
+      0.882
+    ],
+    "threshold": 0.2915,
+    "sensitivity": 0.92,
+    "specificity": 0.5907
+  },
+  "byGroup": {
+    "hospital": {
+      "PCNN": {
+        "auc": 0.7675,
+        "cases": 350
+      },
+      "RUMC": {
+        "auc": 0.8909,
+        "cases": 800
+      },
+      "ZGT": {
+        "auc": 0.9052,
+        "cases": 350
+      }
+    },
+    "age": {
+      "<50": {
+        "auc": 0.9483,
+        "cases": 31
+      },
+      "50-64": {
+        "auc": 0.8788,
+        "cases": 600
+      },
+      ">=65": {
+        "auc": 0.8443,
+        "cases": 869
+      }
+    }
+  },
+  "withoutMri": {
+    "auc": 0.738,
+    "auc95ci": [
+      0.7098,
+      0.765
+    ],
+    "threshold": 0.3302,
+    "sensitivity": 0.92,
+    "specificity": 0.3042
+  },
+  "external": [
+    {
+      "held-out hospital": "PCNN",
+      "n": 350,
+      "AUC full": 0.7748296471125662,
+      "AUC no MRI": 0.5984049640260385
+    },
+    {
+      "held-out hospital": "RUMC",
+      "n": 800,
+      "AUC full": 0.8894623752854911,
+      "AUC no MRI": 0.7350342589253516
+    },
+    {
+      "held-out hospital": "ZGT",
+      "n": 350,
+      "AUC full": 0.9157407407407407,
+      "AUC no MRI": 0.7643518518518518
+    }
+  ],
+  "notes": "Internal validation: every exam was scored by a model that never saw it, but the settings were chosen on the same data, so the figures may be slightly optimistic. Trained and tested on Dutch hospitals only; not validated on Zambian patients or scanners."
+}

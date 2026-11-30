@@ -31,6 +31,26 @@ export class ModuleResultView {
   notes!: string[];
 }
 
+/** A model version's stored evaluation, in short, for the report (ADR-015). */
+export class EvaluationSummaryView {
+  @ApiProperty({ example: 'xgboost_fusion' }) module!: string;
+  @ApiProperty({ example: 'picai-2026-11-19-e2' }) version!: string;
+  @ApiProperty({ minimum: 0, maximum: 1 }) auc!: number;
+  @ApiPropertyOptional({
+    nullable: true,
+    type: [Number],
+    description: '95% range [low, high]',
+  })
+  auc95ci!: [number, number] | null;
+  @ApiProperty({ description: 'Where the figures come from' }) testSet!: string;
+  @ApiProperty() cases!: number;
+  @ApiProperty({
+    description:
+      'True when the AUC differs by more than 0.05 between groups (FR-11)',
+  })
+  fairnessFlagged!: boolean;
+}
+
 export class AiOutputsView {
   @ApiPropertyOptional({ nullable: true, type: Number, minimum: 0, maximum: 1 })
   pcaProbability!: number | null;
@@ -100,6 +120,12 @@ export class AiReportView {
   })
   inputNotes!: string[];
   @ApiProperty() createdAt!: string;
+  @ApiProperty({
+    type: [EvaluationSummaryView],
+    description:
+      'Stored evaluations of the model versions used; empty until one is stored',
+  })
+  evaluations!: EvaluationSummaryView[];
 }
 
 export class AiJobView {

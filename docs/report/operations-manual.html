@@ -124,7 +124,7 @@ footer { max-width: 78rem; margin-inline: auto; padding-inline: 1rem; padding-bl
   <h1>PCa mHealth: how it was built, and how to run it yourself</h1>
   <p>The backend, the databases, Docker, the AI service, the chatbot, the phone app and the admin website:
   how each was made, and how to start, check, change and repair it without an AI assistant.</p>
-  <div class="meta"><span>Made on 14 October 2026</span><span>Code pictures from commit 575b547 with uncommitted changes</span><span>Synthetic data only</span><span>Not a medical device</span></div>
+  <div class="meta"><span>Made on 30 November 2026</span><span>Code pictures from commit 1daab9b with uncommitted changes</span><span>Synthetic data only</span><span>Not a medical device</span></div>
 </header>
 <div class="rule"></div>
 
@@ -862,7 +862,7 @@ docker compose -f $compose --env-file .env stop         # stop, keep the data
 <tbody>
 <tr>
 <td><code>GET /v1/health</code></td>
-<td>says it is up, that the models are <strong>development mocks</strong>, whether Claude writes chat answers, and how chat passages are found</td>
+<td>says it is up, whether the models are your <strong>trained research models</strong> or <strong>development mocks</strong>, whether Claude writes chat answers, and how chat passages are found</td>
 </tr>
 <tr>
 <td><code>GET /v1/models</code></td>
@@ -870,7 +870,7 @@ docker compose -f $compose --env-file .env stop         # stop, keep the data
 </tr>
 <tr>
 <td><code>POST /v1/infer</code></td>
-<td>runs an analysis (MRI, slide, risk score)</td>
+<td>runs an analysis; the MRI volumes come as multipart parts (contract v0.7)</td>
 </tr>
 <tr>
 <td><code>POST /v1/chat/answer</code></td>
@@ -878,7 +878,38 @@ docker compose -f $compose --env-file .env stop         # stop, keep the data
 </tr>
 </tbody>
 </table></div>
-<p><strong>The models are mocks.</strong> No trained model exists yet, so the service returns labelled development data (<em>"DEVELOPMENT MOCK DATA — NOT A CLINICAL RESULT"</em>), and the app shows that label. When real models are trained, only this service changes: see <a href="https://github.com/deedeestephen/final-year-project/blob/main/docs/ai-model-integration-guide.md" target="_blank" rel="noopener">ai-model-integration-guide.md</a>.</p>
+<p><strong>The models (<a href="https://github.com/deedeestephen/final-year-project/blob/main/docs/decisions/ADR-015-owner-trained-research-models.md" target="_blank" rel="noopener">ADR-015</a>).</strong> Your four trained models run here once they are installed: the U-Net (prostate and lesion outlines), the ResNet-50 (MRI slices), the clinical ANN and the XGBoost fusion. Without them the service falls back to labelled development mocks (<em>"DEVELOPMENT MOCK DATA — NOT A CLINICAL RESULT"</em>). Model 4 (histopathology) was not trained.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>What</th>
+<th>How</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Install the libraries (once, about 1 GB)</td>
+<td><code>.venv\Scripts\python -m pip install -e ".[dev,research]"</code></td>
+</tr>
+<tr>
+<td>Install the models (once, about 1.2 GB, from <code>Downloads\AI Models</code>)</td>
+<td><code>.venv\Scripts\python -m app.research.install</code>; every file is checked against its pinned SHA-256 sum</td>
+</tr>
+<tr>
+<td>Check</td>
+<td><code>GET /v1/health</code> says <code>"mode": "research-model"</code> after a restart (<code>dev-down.ps1</code>, <code>dev-up.ps1</code>)</td>
+</tr>
+<tr>
+<td>Use the mocks on purpose</td>
+<td><code>AI_MODELS=mock</code> in <code>.env</code> (<code>research</code> refuses to start without the models)</td>
+</tr>
+<tr>
+<td>Accuracy figures</td>
+<td><code>python -m app.research.evaluation</code> writes them from your notebooks' stored results into <code>4-ai-intelligence-layer/model-registry/evaluations</code>; then <code>npm run ai:evaluation</code> in the backend stores them per model version (audited). The report shows them.</td>
+</tr>
+</tbody>
+</table></div>
+<p>An MRI exam is three volume files (T2W, ADC, high b-value DWI). The first analysis after a start loads the networks (about 23 s on this laptop); an exam then takes about 41 s, so <code>AI_TIMEOUT_MS</code> is 180,000. One analysis runs at a time.</p>
 <p><strong>Commands</strong> (in <code>4-ai-intelligence-layer\ai-services</code>):</p>
 <div class="scroll"><table>
 <thead>
