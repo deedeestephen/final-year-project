@@ -1525,3 +1525,7 @@ The owner finished training four models in Kaggle notebooks on the public PI-CAI
 - Timing on this laptop (real networks, typical exam size): loading 22.5 s once, then about 41 s an exam (performance.md).
 
 **Checks:** backend gate passed (338 unit, 20 end-to-end tests; OpenAPI regenerated); the AI database test stores the real fusion file and finds it in a research report; AI gate 133 tests, 1 skipped; app gate 309 tests, coverage 91.4%.
+
+## 2026-11-30 (later): Grad-CAM heatmaps for the ResNet-50
+
+`app/research/gradcam.py` follows the Model 2 notebook. The gradient of the slice score with respect to `conv5_block3_out` weights the feature maps, and their positive sum is the heatmap. It is made on the exam's most suspicious slice for each of the five fold models, averaged, scaled so the strongest area is 1, and drawn over the T2W slice as a 384 × 384 PNG. The backend stores it and the app shows it under *Why (explanations)*. Keras on PyTorch gives the gradients; the five models take about 1.5 s on this laptop. If a heatmap cannot be made, the report says so and the analysis still finishes. Tests: a small stand-in network checks the heatmap range and the PNG, and that the provider returns it as an image.

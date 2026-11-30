@@ -563,3 +563,55 @@ def test_the_committed_evaluation_files_are_what_the_results_give() -> None:
     for module, body in build().items():
         committed = json.loads((REGISTRY_DIR / f"{module}@{body['version']}.json").read_text())
         assert committed == json.loads(json.dumps(body))
+
+
+# --- Grad-CAM for the ResNet-50 --------------------------------------------------------
+
+
+def tiny_resnet_stand_in() -> Any:
+    """A small Keras network with the layer name Grad-CAM reads (conv5_block3_out)."""
+    pytest.importorskip("torch")
+    keras = pytest.importorskip("keras")
+    from app.research.runtime import _keras
+
+    assert _keras() is keras
+    inp = keras.Input((32, 32, 3))
+    x = keras.layers.Conv2D(4, 3, padding="same", activation="relu", name="conv5_block3_out")(inp)
+    x = keras.layers.GlobalAveragePooling2D()(x)
+    return keras.Model(inp, keras.layers.Dense(1, activation="sigmoid")(x))
+
+
+def test_gradcam_gives_a_heatmap_and_a_png() -> None:
+    pytest.importorskip("SimpleITK")
+    from app.research.gradcam import heatmap, overlay_png
+
+    models = [tiny_resnet_stand_in(), tiny_resnet_stand_in()]
+    image = np.random.default_rng(3).normal(size=(32, 32, 3)).astype(np.float32)
+    heat = heatmap(models, image)
+    assert heat.shape == (32, 32)
+    assert 0.0 <= float(heat.min()) and float(heat.max()) == pytest.approx(1.0, abs=1e-4)
+    png = overlay_png(image[..., 0], heat)
+    assert png.startswith(b"\x89PNG")
+
+
+def test_the_resnet_explanation_is_an_image_of_the_top_slice() -> None:
+    pytest.importorskip("SimpleITK")
+    from app.providers.base import InferenceContext
+    from app.research.mri import PreparedExam
+    from app.research.providers import ResearchModels, ResearchResNet50Imaging
+
+    stand_in = tiny_resnet_stand_in()
+
+    class Models(ResearchModels):
+        def resnet(self) -> list[Any]:
+            return [stand_in]
+
+    provider = ResearchResNet50Imaging(Models())
+    exam = PreparedExam(
+        x=np.random.default_rng(4).normal(size=(3, 32, 32, 3)).astype(np.float32),
+        gland=np.ones((3, 32, 32), np.uint8),
+        gland_ml=1.0,
+    )
+    explanation = provider.explain(InferenceContext(shared={"exam": exam, "top_slice": 1}))
+    assert explanation.kind == "GRADCAM" and explanation.artifact is not None
+    assert provider.explain(InferenceContext()).unavailableReason == "Not computed"

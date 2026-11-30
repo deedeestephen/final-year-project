@@ -164,18 +164,17 @@ def research_router() -> ModelRouter:
     )
 
     models = ResearchModels()
+    resnet = ResearchResNet50Imaging(models)
     ann, fusion = ResearchAnnClinical(models), ResearchXgboostFusion(models)
     explainers: dict[str, Explainer] = {
-        "resnet50_imaging": UnavailableExplainer(
-            "GRADCAM", "Grad-CAM heatmaps are not produced by this version yet."
-        ),
+        "resnet50_imaging": ComputedExplainer("GRADCAM", resnet.explain),
         "ann_clinical": ComputedExplainer("SHAP", ann.explain),
         "xgboost_fusion": ComputedExplainer("SHAP", fusion.explain),
     }
     return ModelRouter(
         [
             ResearchUNetSegmentation(models),
-            ResearchResNet50Imaging(models),
+            resnet,
             ann,
             UnavailableHistopathology(),
         ],

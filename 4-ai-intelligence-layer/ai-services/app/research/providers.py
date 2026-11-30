@@ -12,6 +12,7 @@ from typing import Any, cast
 from app.contract import (
     Architecture,
     Explanation,
+    ExplanationArtifact,
     InferenceInputs,
     InferenceRequest,
     ModelInfo,
@@ -218,6 +219,27 @@ class ResearchResNet50Imaging:
                 "Each fold model scores every slice; the exam score is the mean of its three "
                 "most suspicious slices, averaged over the 5 fold models.",
             ),
+        )
+
+    def explain(self, context: InferenceContext) -> Explanation:
+        """Grad-CAM on the most suspicious slice, averaged over the fold models."""
+        from app.research.gradcam import gradcam_png_base64
+
+        exam, top = context.shared.get("exam"), context.shared.get("top_slice")
+        if not isinstance(exam, PreparedExam) or not isinstance(top, int):
+            return Explanation(kind="GRADCAM", module=self.module, unavailableReason="Not computed")
+        try:
+            data = gradcam_png_base64(self._models.resnet(), exam.x[top])
+        except (RuntimeError, ValueError):
+            return Explanation(
+                kind="GRADCAM",
+                module=self.module,
+                unavailableReason="The heatmap could not be computed for this exam.",
+            )
+        return Explanation(
+            kind="GRADCAM",
+            module=self.module,
+            artifact=ExplanationArtifact(contentType="image/png", dataBase64=data),
         )
 
 

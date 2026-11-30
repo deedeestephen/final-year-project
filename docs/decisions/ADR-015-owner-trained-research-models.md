@@ -28,7 +28,7 @@
    - A result made by research models carries the research disclaimer.
    - No uncertainty interval is invented (the mock's ±0.1 band stays only on mock results).
    - Each module's own score, values and plain notes go in `outputs.moduleResults`. The notes say which inputs were missing, that DRE, free PSA, biopsy history, family history and symptoms are not used (they are not in PI-CAI), and where the result stands against the cut-off that caught 92% of cancers in cross-validation.
-   - Explanations are computed, never invented: exact Shapley values for the ANN (every combination of its inputs against the median training patient), TreeSHAP for the fusion. Grad-CAM for the ResNet-50 says it is not produced yet.
+   - Explanations are computed, never invented: exact Shapley values for the ANN (every combination of its inputs against the median training patient), TreeSHAP for the fusion, and Grad-CAM for the ResNet-50 as in the owner's notebook (`conv5_block3_out`, on the exam's most suspicious slice, averaged over the five fold models, drawn over the T2W image). A heatmap shows where the network looked, not where cancer is.
 7. **Accuracy figures** come only from the owner's stored out-of-fold predictions and result files. They are stored in the backend per model version by an audited step, never copied from the service.
 8. **Missing pieces.** Model 4 was not trained. The no-MRI ANN was not saved by the Model 3 notebook: the owner runs one extra cell on Kaggle to save it; until then the fusion says it is not installed.
 
