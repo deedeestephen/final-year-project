@@ -5,6 +5,7 @@ import 'package:pca_mhealth/core/db/app_database.dart';
 import '../generated_migrations/schema.dart';
 import '../generated_migrations/schema_v1.dart' as v1;
 import '../generated_migrations/schema_v2.dart' as v2;
+import '../generated_migrations/schema_v3.dart' as v3;
 import '../support/test_db.dart';
 
 /// Phones have version 1 (Phase 6) or 2 (Phase 9) of the database. Updating
@@ -18,17 +19,38 @@ void main() {
     verifier = SchemaVerifier(GeneratedHelper());
   });
 
-  for (final from in [1, 2]) {
+  for (final from in [1, 2, 3]) {
     test(
-      'upgrading from version $from gives exactly the version 3 schema',
+      'upgrading from version $from gives exactly the version 4 schema',
       () async {
         final connection = await verifier.startAt(from);
         final db = AppDatabase(connection);
-        await verifier.migrateAndValidate(db, 3);
+        await verifier.migrateAndValidate(db, 4);
         await db.close();
       },
     );
   }
+
+  test(
+    'a file queued at version 3 still uploads; it has no sequence',
+    () async {
+      final schema = await verifier.schemaAt(3);
+      final old = v3.DatabaseAtV3(schema.newConnection());
+      await old.customStatement(
+        "INSERT INTO pending_uploads (id, patient_local_id, patient_server_id, "
+        "kind, modality, file_path, file_name, size_bytes, status, attempts, "
+        "created_at) VALUES ('u-1', 'p-1', 's-1', 'imaging', 'MRI', "
+        "'/tmp/a.dcm', 'a.dcm', 10, 'pending', 0, 0)",
+      );
+      await old.close();
+
+      final db = AppDatabase(schema.newConnection());
+      final upload = (await db.select(db.pendingUploads).get()).single;
+      expect(upload.modality, 'MRI');
+      expect(upload.sequence, isNull);
+      await db.close();
+    },
+  );
 
   test(
     'records saved at version 2 keep their values; the new ones are unknown',

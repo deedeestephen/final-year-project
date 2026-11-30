@@ -312,6 +312,16 @@ class _ReportView extends StatelessWidget {
               ? AiProvenance.developmentMock
               : AiProvenance.researchModel,
         ),
+        if (!r.isMock) ...[
+          const SizedBox(height: AppSizes.sm),
+          Text(
+            'These models learnt from 1,500 MRI exams in three Dutch '
+            'hospitals (PI-CAI). They have not been tested on patients or '
+            'scanners in Zambia.',
+            key: const Key('ai.report.trainingNote'),
+            style: theme.textTheme.bodyMedium,
+          ),
+        ],
         const SizedBox(height: AppSizes.md),
         ClinicalCard(
           child: Column(
@@ -381,6 +391,33 @@ class _ReportView extends StatelessWidget {
             ],
           ),
         ),
+        if (r.moduleResults.isNotEmpty) ...[
+          const SizedBox(height: AppSizes.sm),
+          ClinicalCard(
+            key: const Key('ai.report.moduleResults'),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text("Each part's result", style: theme.textTheme.titleMedium),
+                for (final m in r.moduleResults) ...[
+                  const SizedBox(height: AppSizes.sm),
+                  Text(
+                    aiModuleLabels[m.module] ?? m.module,
+                    style: theme.textTheme.titleSmall,
+                  ),
+                  if (m.probability != null)
+                    LabelledValue(
+                      'Score',
+                      _percent(m.probability!),
+                      labelWidth: 150,
+                    ),
+                  for (final note in m.notes)
+                    Text('• $note', style: theme.textTheme.bodyMedium),
+                ],
+              ],
+            ),
+          ),
+        ],
         const SizedBox(height: AppSizes.sm),
         ClinicalCard(
           key: const Key('ai.report.explanations'),
@@ -444,7 +481,9 @@ class _ExplanationTile extends ConsumerWidget {
                   ? Text(friendlyError(snap.error!))
                   : const LinearProgressIndicator(),
             )
-          else if (e.values != null)
+          else if (e.values != null) ...[
+            if (shapUnits[e.module] case final units?)
+              Text(units, style: theme.textTheme.bodySmall),
             for (final entry in e.values!.entries)
               Text(
                 '${entry.key}: ${entry.value >= 0 ? '+' : ''}${entry.value.toStringAsFixed(2)}',
@@ -453,8 +492,17 @@ class _ExplanationTile extends ConsumerWidget {
                   color: context.colors.textPrimary,
                 ),
               ),
+          ],
         ],
       ),
     );
   }
 }
+
+/// What the contribution numbers mean, per module (ADR-015).
+const shapUnits = {
+  'ann_clinical':
+      'Change in probability compared with a typical patient in the training data.',
+  'xgboost_fusion':
+      'Contribution in log-odds: above 0 raises the result, below 0 lowers it.',
+};

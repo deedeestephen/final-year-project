@@ -3205,6 +3205,17 @@ class $PendingUploadsTable extends PendingUploads
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _sequenceMeta = const VerificationMeta(
+    'sequence',
+  );
+  @override
+  late final GeneratedColumn<String> sequence = GeneratedColumn<String>(
+    'sequence',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _slideFormatMeta = const VerificationMeta(
     'slideFormat',
   );
@@ -3321,6 +3332,7 @@ class $PendingUploadsTable extends PendingUploads
     patientServerId,
     kind,
     modality,
+    sequence,
     slideFormat,
     stain,
     filePath,
@@ -3383,6 +3395,12 @@ class $PendingUploadsTable extends PendingUploads
       context.handle(
         _modalityMeta,
         modality.isAcceptableOrUnknown(data['modality']!, _modalityMeta),
+      );
+    }
+    if (data.containsKey('sequence')) {
+      context.handle(
+        _sequenceMeta,
+        sequence.isAcceptableOrUnknown(data['sequence']!, _sequenceMeta),
       );
     }
     if (data.containsKey('slide_format')) {
@@ -3488,6 +3506,10 @@ class $PendingUploadsTable extends PendingUploads
         DriftSqlType.string,
         data['${effectivePrefix}modality'],
       ),
+      sequence: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}sequence'],
+      ),
       slideFormat: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}slide_format'],
@@ -3546,6 +3568,9 @@ class PendingUpload extends DataClass implements Insertable<PendingUpload> {
   /// imaging | slide
   final String kind;
   final String? modality;
+
+  /// T2W | ADC | DWI_HBV, for an MRI volume file (ADR-015).
+  final String? sequence;
   final String? slideFormat;
   final String? stain;
   final String filePath;
@@ -3564,6 +3589,7 @@ class PendingUpload extends DataClass implements Insertable<PendingUpload> {
     required this.patientServerId,
     required this.kind,
     this.modality,
+    this.sequence,
     this.slideFormat,
     this.stain,
     required this.filePath,
@@ -3584,6 +3610,9 @@ class PendingUpload extends DataClass implements Insertable<PendingUpload> {
     map['kind'] = Variable<String>(kind);
     if (!nullToAbsent || modality != null) {
       map['modality'] = Variable<String>(modality);
+    }
+    if (!nullToAbsent || sequence != null) {
+      map['sequence'] = Variable<String>(sequence);
     }
     if (!nullToAbsent || slideFormat != null) {
       map['slide_format'] = Variable<String>(slideFormat);
@@ -3615,6 +3644,9 @@ class PendingUpload extends DataClass implements Insertable<PendingUpload> {
       modality: modality == null && nullToAbsent
           ? const Value.absent()
           : Value(modality),
+      sequence: sequence == null && nullToAbsent
+          ? const Value.absent()
+          : Value(sequence),
       slideFormat: slideFormat == null && nullToAbsent
           ? const Value.absent()
           : Value(slideFormat),
@@ -3647,6 +3679,7 @@ class PendingUpload extends DataClass implements Insertable<PendingUpload> {
       patientServerId: serializer.fromJson<String>(json['patientServerId']),
       kind: serializer.fromJson<String>(json['kind']),
       modality: serializer.fromJson<String?>(json['modality']),
+      sequence: serializer.fromJson<String?>(json['sequence']),
       slideFormat: serializer.fromJson<String?>(json['slideFormat']),
       stain: serializer.fromJson<String?>(json['stain']),
       filePath: serializer.fromJson<String>(json['filePath']),
@@ -3668,6 +3701,7 @@ class PendingUpload extends DataClass implements Insertable<PendingUpload> {
       'patientServerId': serializer.toJson<String>(patientServerId),
       'kind': serializer.toJson<String>(kind),
       'modality': serializer.toJson<String?>(modality),
+      'sequence': serializer.toJson<String?>(sequence),
       'slideFormat': serializer.toJson<String?>(slideFormat),
       'stain': serializer.toJson<String?>(stain),
       'filePath': serializer.toJson<String>(filePath),
@@ -3687,6 +3721,7 @@ class PendingUpload extends DataClass implements Insertable<PendingUpload> {
     String? patientServerId,
     String? kind,
     Value<String?> modality = const Value.absent(),
+    Value<String?> sequence = const Value.absent(),
     Value<String?> slideFormat = const Value.absent(),
     Value<String?> stain = const Value.absent(),
     String? filePath,
@@ -3703,6 +3738,7 @@ class PendingUpload extends DataClass implements Insertable<PendingUpload> {
     patientServerId: patientServerId ?? this.patientServerId,
     kind: kind ?? this.kind,
     modality: modality.present ? modality.value : this.modality,
+    sequence: sequence.present ? sequence.value : this.sequence,
     slideFormat: slideFormat.present ? slideFormat.value : this.slideFormat,
     stain: stain.present ? stain.value : this.stain,
     filePath: filePath ?? this.filePath,
@@ -3727,6 +3763,7 @@ class PendingUpload extends DataClass implements Insertable<PendingUpload> {
           : this.patientServerId,
       kind: data.kind.present ? data.kind.value : this.kind,
       modality: data.modality.present ? data.modality.value : this.modality,
+      sequence: data.sequence.present ? data.sequence.value : this.sequence,
       slideFormat: data.slideFormat.present
           ? data.slideFormat.value
           : this.slideFormat,
@@ -3752,6 +3789,7 @@ class PendingUpload extends DataClass implements Insertable<PendingUpload> {
           ..write('patientServerId: $patientServerId, ')
           ..write('kind: $kind, ')
           ..write('modality: $modality, ')
+          ..write('sequence: $sequence, ')
           ..write('slideFormat: $slideFormat, ')
           ..write('stain: $stain, ')
           ..write('filePath: $filePath, ')
@@ -3773,6 +3811,7 @@ class PendingUpload extends DataClass implements Insertable<PendingUpload> {
     patientServerId,
     kind,
     modality,
+    sequence,
     slideFormat,
     stain,
     filePath,
@@ -3793,6 +3832,7 @@ class PendingUpload extends DataClass implements Insertable<PendingUpload> {
           other.patientServerId == this.patientServerId &&
           other.kind == this.kind &&
           other.modality == this.modality &&
+          other.sequence == this.sequence &&
           other.slideFormat == this.slideFormat &&
           other.stain == this.stain &&
           other.filePath == this.filePath &&
@@ -3811,6 +3851,7 @@ class PendingUploadsCompanion extends UpdateCompanion<PendingUpload> {
   final Value<String> patientServerId;
   final Value<String> kind;
   final Value<String?> modality;
+  final Value<String?> sequence;
   final Value<String?> slideFormat;
   final Value<String?> stain;
   final Value<String> filePath;
@@ -3828,6 +3869,7 @@ class PendingUploadsCompanion extends UpdateCompanion<PendingUpload> {
     this.patientServerId = const Value.absent(),
     this.kind = const Value.absent(),
     this.modality = const Value.absent(),
+    this.sequence = const Value.absent(),
     this.slideFormat = const Value.absent(),
     this.stain = const Value.absent(),
     this.filePath = const Value.absent(),
@@ -3846,6 +3888,7 @@ class PendingUploadsCompanion extends UpdateCompanion<PendingUpload> {
     required String patientServerId,
     required String kind,
     this.modality = const Value.absent(),
+    this.sequence = const Value.absent(),
     this.slideFormat = const Value.absent(),
     this.stain = const Value.absent(),
     required String filePath,
@@ -3871,6 +3914,7 @@ class PendingUploadsCompanion extends UpdateCompanion<PendingUpload> {
     Expression<String>? patientServerId,
     Expression<String>? kind,
     Expression<String>? modality,
+    Expression<String>? sequence,
     Expression<String>? slideFormat,
     Expression<String>? stain,
     Expression<String>? filePath,
@@ -3889,6 +3933,7 @@ class PendingUploadsCompanion extends UpdateCompanion<PendingUpload> {
       if (patientServerId != null) 'patient_server_id': patientServerId,
       if (kind != null) 'kind': kind,
       if (modality != null) 'modality': modality,
+      if (sequence != null) 'sequence': sequence,
       if (slideFormat != null) 'slide_format': slideFormat,
       if (stain != null) 'stain': stain,
       if (filePath != null) 'file_path': filePath,
@@ -3909,6 +3954,7 @@ class PendingUploadsCompanion extends UpdateCompanion<PendingUpload> {
     Value<String>? patientServerId,
     Value<String>? kind,
     Value<String?>? modality,
+    Value<String?>? sequence,
     Value<String?>? slideFormat,
     Value<String?>? stain,
     Value<String>? filePath,
@@ -3927,6 +3973,7 @@ class PendingUploadsCompanion extends UpdateCompanion<PendingUpload> {
       patientServerId: patientServerId ?? this.patientServerId,
       kind: kind ?? this.kind,
       modality: modality ?? this.modality,
+      sequence: sequence ?? this.sequence,
       slideFormat: slideFormat ?? this.slideFormat,
       stain: stain ?? this.stain,
       filePath: filePath ?? this.filePath,
@@ -3958,6 +4005,9 @@ class PendingUploadsCompanion extends UpdateCompanion<PendingUpload> {
     }
     if (modality.present) {
       map['modality'] = Variable<String>(modality.value);
+    }
+    if (sequence.present) {
+      map['sequence'] = Variable<String>(sequence.value);
     }
     if (slideFormat.present) {
       map['slide_format'] = Variable<String>(slideFormat.value);
@@ -4003,6 +4053,7 @@ class PendingUploadsCompanion extends UpdateCompanion<PendingUpload> {
           ..write('patientServerId: $patientServerId, ')
           ..write('kind: $kind, ')
           ..write('modality: $modality, ')
+          ..write('sequence: $sequence, ')
           ..write('slideFormat: $slideFormat, ')
           ..write('stain: $stain, ')
           ..write('filePath: $filePath, ')
@@ -5553,6 +5604,7 @@ typedef $$PendingUploadsTableCreateCompanionBuilder =
       required String patientServerId,
       required String kind,
       Value<String?> modality,
+      Value<String?> sequence,
       Value<String?> slideFormat,
       Value<String?> stain,
       required String filePath,
@@ -5572,6 +5624,7 @@ typedef $$PendingUploadsTableUpdateCompanionBuilder =
       Value<String> patientServerId,
       Value<String> kind,
       Value<String?> modality,
+      Value<String?> sequence,
       Value<String?> slideFormat,
       Value<String?> stain,
       Value<String> filePath,
@@ -5616,6 +5669,11 @@ class $$PendingUploadsTableFilterComposer
 
   ColumnFilters<String> get modality => $composableBuilder(
     column: $table.modality,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sequence => $composableBuilder(
+    column: $table.sequence,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -5704,6 +5762,11 @@ class $$PendingUploadsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get sequence => $composableBuilder(
+    column: $table.sequence,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get slideFormat => $composableBuilder(
     column: $table.slideFormat,
     builder: (column) => ColumnOrderings(column),
@@ -5783,6 +5846,9 @@ class $$PendingUploadsTableAnnotationComposer
   GeneratedColumn<String> get modality =>
       $composableBuilder(column: $table.modality, builder: (column) => column);
 
+  GeneratedColumn<String> get sequence =>
+      $composableBuilder(column: $table.sequence, builder: (column) => column);
+
   GeneratedColumn<String> get slideFormat => $composableBuilder(
     column: $table.slideFormat,
     builder: (column) => column,
@@ -5856,6 +5922,7 @@ class $$PendingUploadsTableTableManager
                 Value<String> patientServerId = const Value.absent(),
                 Value<String> kind = const Value.absent(),
                 Value<String?> modality = const Value.absent(),
+                Value<String?> sequence = const Value.absent(),
                 Value<String?> slideFormat = const Value.absent(),
                 Value<String?> stain = const Value.absent(),
                 Value<String> filePath = const Value.absent(),
@@ -5873,6 +5940,7 @@ class $$PendingUploadsTableTableManager
                 patientServerId: patientServerId,
                 kind: kind,
                 modality: modality,
+                sequence: sequence,
                 slideFormat: slideFormat,
                 stain: stain,
                 filePath: filePath,
@@ -5892,6 +5960,7 @@ class $$PendingUploadsTableTableManager
                 required String patientServerId,
                 required String kind,
                 Value<String?> modality = const Value.absent(),
+                Value<String?> sequence = const Value.absent(),
                 Value<String?> slideFormat = const Value.absent(),
                 Value<String?> stain = const Value.absent(),
                 required String filePath,
@@ -5909,6 +5978,7 @@ class $$PendingUploadsTableTableManager
                 patientServerId: patientServerId,
                 kind: kind,
                 modality: modality,
+                sequence: sequence,
                 slideFormat: slideFormat,
                 stain: stain,
                 filePath: filePath,

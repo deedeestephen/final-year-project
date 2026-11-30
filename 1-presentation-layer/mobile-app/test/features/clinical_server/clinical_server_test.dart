@@ -289,6 +289,141 @@ void main() {
     );
   });
 
+  testWidgets('an MRI volume needs its sequence, which goes with the upload '
+      '(ADR-015)', (tester) async {
+    final file = File('${scratch.path}/synthetic-t2w.mha')
+      ..writeAsBytesSync([
+        ...'ObjectType = Image\n'.codeUnits,
+        ...List.filled(64, 1),
+      ]);
+    backend.routes['POST $patientPath/imaging'] = (r) async =>
+        const FakeResponse(201, {
+          'id': 'img-2',
+          'modality': 'MRI',
+          'sequence': 'T2W',
+          'mimeType': 'application/octet-stream',
+          'sizeBytes': 83,
+          'createdAt': '2026-11-30T09:00:00Z',
+        });
+    backend.on(
+      'GET $patientPath/imaging',
+      const FakeResponse(200, [
+        {
+          'id': 'img-2',
+          'modality': 'MRI',
+          'sequence': 'T2W',
+          'mimeType': 'application/octet-stream',
+          'sizeBytes': 83,
+          'createdAt': '2026-11-30T09:00:00Z',
+          'aiReady': true,
+        },
+      ]),
+    );
+    await signIn(tester, picked: PickedFile(file.path, 'synthetic-t2w.mha'));
+    await openPatient(tester);
+    await tester.tapKey('patient.imaging');
+    await tester.tapKey('imaging.add');
+    expect(find.byKey(const Key('upload.sequenceHelp')), findsOneWidget);
+    await tester.tapKey('upload.pick');
+
+    // A volume without its sequence is not queued.
+    await tester.tapKey('upload.save');
+    expect(find.text('Choose which sequence this volume is.'), findsOneWidget);
+    expect(
+      await tester.runAsync(() => db.select(db.pendingUploads).get()),
+      isEmpty,
+    );
+
+    await tester.tapKey('upload.sequence');
+    await tester.tap(find.text('T2-weighted (T2W)').last);
+    await settle(tester);
+    await tester.tapKey('upload.save');
+    await realIo(
+      tester,
+      () => backend.calls.contains('POST $patientPath/imaging'),
+    );
+    await settle(tester);
+    final upload = backend.last('POST $patientPath/imaging').body as Map;
+    expect(upload['fields'], containsPair('sequence', 'T2W'));
+    expect(upload['files'], ['synthetic-t2w.mha']);
+    expect(find.text('MRI volume · T2-weighted (T2W)'), findsOneWidget);
+  });
+
+  testWidgets('a research report shows each part\'s result and where the '
+      'models learnt (ADR-015)', (tester) async {
+    consents.add(consentJson('AI_ANALYSIS'));
+    final job = mockJob();
+    job['report'] = {
+      'provenance': 'RESEARCH_MODEL',
+      'isMock': false,
+      'disclaimer':
+          'Research model output for decision support only. It is not a '
+          'diagnosis; a qualified clinician must interpret it.',
+      'modelVersions': {
+        'ann_clinical': 'picai-2026-11-18-e5',
+        'xgboost_fusion': 'picai-2026-11-19-e2',
+      },
+      'outputs': {
+        'pcaProbability': 0.38,
+        'probabilityInterval': null,
+        'gleasonGradeGroup': null,
+        'modulesUsed': ['ann_clinical', 'xgboost_fusion'],
+        'modulesSkipped': [],
+        'moduleResults': [
+          {
+            'module': 'ann_clinical',
+            'probability': 0.72,
+            'values': {'ann_prob': 0.72},
+            'notes': [
+              'Prostate volume was missing, so the training median was used (57).',
+            ],
+          },
+          {
+            'module': 'xgboost_fusion',
+            'probability': 0.38,
+            'values': {'threshold_92_sensitivity': 0.3302},
+            'notes': [
+              'Without MRI. In cross-validation the cut-off 0.33 caught 92% of cancers; this result is above it.',
+            ],
+          },
+        ],
+      },
+      'explanations': [
+        {
+          'id': null,
+          'kind': 'SHAP',
+          'module': 'xgboost_fusion',
+          'available': true,
+          'hasImage': false,
+          'unavailableReason': null,
+          'values': {'PSA density': 0.41, 'Age': -0.05},
+        },
+      ],
+      'inputNotes': [],
+    };
+    backend.routes['GET $patientPath/ai-jobs'] = (_) async =>
+        FakeResponse(200, [job]);
+    backend.on('GET /ai-jobs/job-1', FakeResponse(200, job));
+
+    await signIn(tester);
+    await openPatient(tester);
+    await tester.tapKey('patient.ai');
+    await tester.tapKey('ai.job.job-1');
+
+    expect(find.byKey(const Key('ai.report.trainingNote')), findsOneWidget);
+    expect(find.textContaining('not been tested on patients'), findsOneWidget);
+    expect(find.textContaining('DEVELOPMENT MOCK DATA'), findsNothing);
+    expect(find.text('38%'), findsWidgets);
+    await tester.reveal('ai.report.moduleResults');
+    expect(find.text("Each part's result"), findsOneWidget);
+    expect(find.text('72%'), findsOneWidget);
+    expect(find.textContaining('training median was used'), findsOneWidget);
+    expect(find.textContaining('caught 92% of cancers'), findsOneWidget);
+    await tester.reveal('ai.report.explanations');
+    expect(find.textContaining('log-odds'), findsOneWidget);
+    expect(find.text('PSA density: +0.41'), findsOneWidget);
+  });
+
   testWidgets('AI analysis explains why it cannot be requested yet', (
     tester,
   ) async {

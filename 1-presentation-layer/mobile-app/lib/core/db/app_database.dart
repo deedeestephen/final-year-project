@@ -115,6 +115,8 @@ class PendingUploads extends Table {
   /// imaging | slide
   TextColumn get kind => text()();
   TextColumn get modality => text().nullable()(); // MRI | TRUS | CT
+  /// T2W | ADC | DWI_HBV, for an MRI volume file (ADR-015).
+  TextColumn get sequence => text().nullable()();
   TextColumn get slideFormat => text().nullable()(); // SVS | TIFF | NDPI
   TextColumn get stain => text().nullable()();
   TextColumn get filePath => text()();
@@ -147,8 +149,9 @@ class AppDatabase extends _$AppDatabase {
 
   /// 1: Phase 6 (patients, records, outbox). 2: Phase 9 (upload queue).
   /// 3: biopsy history, family history and symptoms on screening records.
+  /// 4: the MRI sequence of a queued volume file.
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -165,6 +168,10 @@ class AppDatabase extends _$AppDatabase {
           localClinicalRecords.familyHistory,
         );
         await m.addColumn(localClinicalRecords, localClinicalRecords.symptoms);
+      }
+      if (from >= 2 && from < 4) {
+        // From version 1 the table is created whole, with the column.
+        await m.addColumn(pendingUploads, pendingUploads.sequence);
       }
     },
   );

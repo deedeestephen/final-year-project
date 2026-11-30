@@ -17,6 +17,7 @@ import '../../auth/domain/current_user.dart';
 import '../../patients/application/patient_providers.dart';
 import '../../patients/presentation/form_widgets.dart';
 import '../application/clinical_server_providers.dart';
+import '../data/clinical_server_models.dart';
 import 'server_common.dart';
 
 /// Images (MRI, TRUS, CT) and histopathology slides for one patient, plus
@@ -112,7 +113,14 @@ class _ImagingList extends ConsumerWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(s.modality, style: theme.textTheme.titleSmall),
+                            Text(
+                              s.sequence == null
+                                  ? s.modality
+                                  : '${s.modality} volume · '
+                                        '${mriSequenceLabels[s.sequence] ?? s.sequence}',
+                              key: Key('imaging.title.${s.id}'),
+                              style: theme.textTheme.titleSmall,
+                            ),
                             LabelledValue('Checked', 'Ready'),
                             LabelledValue('Size', formatBytes(s.sizeBytes)),
                             LabelledValue('Added', formatDate(s.createdAt)),
@@ -252,13 +260,14 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
   final _form = GlobalKey<FormState>();
   UploadKind _kind = UploadKind.imaging;
   String? _modality = 'MRI';
+  String? _sequence;
   String? _format = 'TIFF';
   final _stain = TextEditingController();
   PickedFile? _file;
   bool _busy = false;
 
   static const _modalities = {
-    'MRI': 'MRI (DICOM)',
+    'MRI': 'MRI (DICOM, or a volume file for the AI)',
     'TRUS': 'Transrectal ultrasound (DICOM, JPEG or PNG)',
     'CT': 'CT (DICOM)',
   };
@@ -279,12 +288,33 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
     if (picked != null) setState(() => _file = picked);
   }
 
+  /// An MRI volume needs its sequence, and only a volume can have one (ADR-015).
+  String? _sequenceProblem() {
+    final volume = _file != null && isVolumeFileName(_file!.name);
+    if (volume && _sequence == null) {
+      return 'Choose which sequence this volume is.';
+    }
+    if (!volume && _sequence != null && _file != null) {
+      return 'A sequence is only for a .mha or .nii volume file.';
+    }
+    return null;
+  }
+
   Future<void> _save(String serverId) async {
     if (!_form.currentState!.validate()) return;
     if (_file == null) {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(const SnackBar(content: Text('Choose a file first.')));
+      return;
+    }
+    final problem = _kind == UploadKind.imaging && _modality == 'MRI'
+        ? _sequenceProblem()
+        : null;
+    if (problem != null) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(problem)));
       return;
     }
     setState(() => _busy = true);
@@ -296,6 +326,9 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
       patientServerId: serverId,
       kind: _kind,
       modality: _kind == UploadKind.imaging ? _modality : null,
+      sequence: _kind == UploadKind.imaging && _modality == 'MRI'
+          ? _sequence
+          : null,
       slideFormat: _kind == UploadKind.slide ? _format : null,
       stain: _kind == UploadKind.slide && _stain.text.trim().isNotEmpty
           ? _stain.text.trim()
@@ -350,7 +383,10 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
                       label: 'Type of image',
                       options: _modalities,
                       value: _modality,
-                      onChanged: (v) => setState(() => _modality = v),
+                      onChanged: (v) => setState(() {
+                        _modality = v;
+                        if (v != 'MRI') _sequence = null;
+                      }),
                       validator: (v) => v == null ? 'Choose the type.' : null,
                     )
                   else ...[
@@ -370,6 +406,29 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
                         labelText: 'Stain (optional)',
                         helperText: 'For example H&E',
                       ),
+                    ),
+                  ],
+                  if (_kind == UploadKind.imaging && _modality == 'MRI') ...[
+                    const SizedBox(height: AppSizes.md),
+                    LabelledDropdown(
+                      key: const Key('upload.sequence'),
+                      label: 'MRI sequence (only for a volume file)',
+                      options: const {
+                        '': 'Not a volume file',
+                        ...mriSequenceLabels,
+                      },
+                      value: _sequence ?? '',
+                      onChanged: (v) => setState(
+                        () => _sequence = v == null || v.isEmpty ? null : v,
+                      ),
+                    ),
+                    const SizedBox(height: AppSizes.xs),
+                    Text(
+                      'For the AI, an MRI exam is three volume files (.mha or '
+                      '.nii): T2W, ADC and high b-value DWI. Add each one with '
+                      'its sequence.',
+                      key: const Key('upload.sequenceHelp'),
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ],
                   const SizedBox(height: AppSizes.md),

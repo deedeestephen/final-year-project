@@ -19,7 +19,7 @@ Flutter replaces React Native (ADR-001). The colours are awareness blue and the 
     network/api_exception.dart backend error envelope → typed exception
     storage/token_store.dart   tokens in Android Keystore / iOS Keychain
     connectivity/              online/offline stream
-    db/                        Drift + SQLCipher database (schema v3), LocalStore
+    db/                        Drift + SQLCipher database (schema v4), LocalStore
     sync/                      outbox sync engine and scheduler
     uploads/upload_queue.dart  files waiting to upload (offline-safe, retried)
     providers.dart             dependency wiring (overridden in tests)
@@ -129,16 +129,18 @@ These screens talk to the server directly. They need the patient's **server id**
 - **Patient page.** Three cards under the patient's details: **Consent** (clinicians only), **Images and slides**, **AI analysis**.
 - **Consent.** List, record (type, method, consent text version) and withdraw (asks first). `POST /patients/{id}/consents`, `…/withdraw`.
 - **Images and slides.** Pick a file (`file_picker`), choose what it is (MRI, TRUS or CT; pathologists can also choose a slide: TIFF, SVS or NDPI, with an optional stain) and save.
-  - The file goes into the **upload queue** first (`core/uploads/upload_queue.dart`, Drift table `pending_uploads`, schema v2). The queue copies it into the app's private storage, so the upload survives no connection, closing the app and the user moving the original.
+  - The file goes into the **upload queue** first (`core/uploads/upload_queue.dart`, Drift table `pending_uploads`, schema v2; schema v4 adds `sequence`). The queue copies it into the app's private storage, so the upload survives no connection, closing the app and the user moving the original.
   - The queue runs after every sync and when the user taps **Try now**. It sends the form fields first, then the file (as the server requires), with a progress bar.
   - Retries use the sync engine's rules: 2 s doubling to 15 min with jitter, and never sooner than `Retry-After`. Network errors, 408, 429 and 5xx are retried. Any other refusal (for example 415 "not a medical image") is shown in plain words and not retried.
   - Each file has a `clientUuid`, so a retry after a lost answer never creates a second copy on the server.
   - The private copy is deleted once the server has the file, when the user removes it, and at sign-out.
 - **AI analysis.**
+  - **MRI volumes for the trained models (ADR-015).** For MRI the form also asks for the **sequence** (T2-weighted, ADC map or high b-value DWI) when the file is a volume (`.mha`, `.nii`, `.nii.gz`). A volume without a sequence, or a sequence on another file, is stopped on the phone before it is queued; the server checks both again. The list shows *MRI volume · T2-weighted (T2W)*. The AI uses the newest volume of each sequence.
   - **Request AI analysis** is disabled with a plain reason when the phone is offline, AI consent is missing, or there is no synced screening record. Server refusals (`CONSENT_REQUIRED`, `AI_JOB_IN_PROGRESS`, `AI_UNAVAILABLE`, `RATE_LIMITED`) are shown in plain words.
   - While the screen is open and a job is waiting or running, it checks every 3 s for at most 2 minutes. Nothing runs in the background.
   - **AI results to review** on the clinician home lists recent analyses in the facility (`GET /ai-jobs`).
 - **AI report.** `AiDisclaimerBanner` comes first ("DEVELOPMENT MOCK DATA — NOT A CLINICAL RESULT." for mock output). Then the values in the clinical number font with no good/bad colours, the modules used (with model versions) and skipped (with reasons), and the explanations: the image from `/explanations/{id}/content` when one exists, otherwise the server's reason. Accuracy is always "Evaluation data not yet available." until stored evaluations exist.
+- **Research report (ADR-015).** When the trained models made the result, the banner is the research disclaimer, a line says the models learnt from 1,500 MRI exams in three Dutch hospitals and have not been tested in Zambia, and **Each part's result** shows every model's own score and its notes (inputs that were missing, how a score was formed, the cut-off from cross-validation). Explanation numbers say their unit: change in probability for the clinical ANN, log-odds for the combined result. No range is shown, because the models do not compute one.
 - **Pathologist review.** **Review queue** (oldest first) → slide → Gleason primary and secondary (3–5) → **Save review**. The server works out the ISUP grade group and allows one review per slide.
 - **Routes.** `/patients/:id/consents` is clinician-only. `/review` and `/review/:slideId` are pathologist-only. `/patients/:id/imaging`, `/patients/:id/ai`, `/ai-jobs` and `/ai-jobs/:jobId` are for both clinical roles. Patients and administrators are redirected home.
 - **The model screens are ready for the real models.** When the trained models replace the mocks, only the AI service changes ([ai-model-integration-guide.md](ai-model-integration-guide.md)); the banner switches to the research-model wording from the report's `provenance`.

@@ -44,11 +44,13 @@ class ImagingStudy {
     required this.createdAt,
     this.aiReady = true,
     this.aiExcludedReason,
+    this.sequence,
   });
 
   factory ImagingStudy.fromJson(Map<String, dynamic> j) => ImagingStudy(
     id: j['id'] as String,
     modality: j['modality'] as String,
+    sequence: j['sequence'] as String?,
     mimeType: j['mimeType'] as String,
     sizeBytes: (j['sizeBytes'] as num).toInt(),
     createdAt: DateTime.parse(j['createdAt'] as String),
@@ -58,6 +60,9 @@ class ImagingStudy {
 
   final String id;
   final String modality;
+
+  /// T2W, ADC or DWI_HBV for an MRI volume file (ADR-015); null otherwise.
+  final String? sequence;
   final String mimeType;
   final int sizeBytes;
   final DateTime createdAt;
@@ -146,6 +151,32 @@ class AiExplanation {
   final Map<String, double>? values;
 }
 
+/// One AI module's own result (research models, ADR-015).
+class AiModuleResult {
+  const AiModuleResult({
+    required this.module,
+    this.probability,
+    this.values = const {},
+    this.notes = const [],
+  });
+
+  factory AiModuleResult.fromJson(Map<String, dynamic> j) => AiModuleResult(
+    module: j['module'] as String,
+    probability: (j['probability'] as num?)?.toDouble(),
+    values: (j['values'] as Map<String, dynamic>? ?? const {}).map(
+      (k, v) => MapEntry(k, (v as num).toDouble()),
+    ),
+    notes: ((j['notes'] as List<dynamic>?) ?? const []).cast<String>(),
+  );
+
+  final String module;
+  final double? probability;
+  final Map<String, double> values;
+
+  /// Plain notes, e.g. which inputs were missing or the cut-off used.
+  final List<String> notes;
+}
+
 class AiReport {
   const AiReport({
     required this.provenance,
@@ -156,6 +187,7 @@ class AiReport {
     required this.modulesSkipped,
     required this.explanations,
     this.inputNotes = const [],
+    this.moduleResults = const [],
     this.pcaProbability,
     this.probabilityInterval,
     this.gleasonGradeGroup,
@@ -183,6 +215,12 @@ class AiReport {
                 .cast<Map<String, dynamic>>())
           SkippedModule(s['module'] as String, s['reason'] as String),
       ],
+      moduleResults: [
+        for (final m
+            in ((outputs['moduleResults'] as List<dynamic>?) ?? const [])
+                .cast<Map<String, dynamic>>())
+          AiModuleResult.fromJson(m),
+      ],
       explanations: [
         for (final e
             in (j['explanations'] as List<dynamic>)
@@ -206,6 +244,9 @@ class AiReport {
   /// Files that were not sent to the AI, and why (for example not de-identified).
   final List<String> inputNotes;
   final List<SkippedModule> modulesSkipped;
+
+  /// Each module's own score and notes (empty for older reports and mocks).
+  final List<AiModuleResult> moduleResults;
   final List<AiExplanation> explanations;
 }
 
@@ -275,6 +316,19 @@ const aiModuleLabels = {
   'patch_cnn_mil_histopathology': 'Histopathology (Patch-CNN + MIL)',
   'xgboost_fusion': 'Combined result (XGBoost)',
 };
+
+/// The MRI sequences of a whole exam for the AI (ADR-015).
+const mriSequenceLabels = {
+  'T2W': 'T2-weighted (T2W)',
+  'ADC': 'ADC map',
+  'DWI_HBV': 'High b-value DWI',
+};
+
+/// File names the server takes as MRI volumes.
+bool isVolumeFileName(String name) {
+  final n = name.toLowerCase();
+  return n.endsWith('.mha') || n.endsWith('.nii') || n.endsWith('.nii.gz');
+}
 
 const explanationKindLabels = {
   'GRADCAM': 'Heatmap (Grad-CAM)',

@@ -1509,3 +1509,10 @@ The owner finished training four models in Kaggle notebooks on the public PI-CAI
 - **Dependencies:** advisories published since October: `zod` 4.6.7, `@nestjs/swagger` 11.4.8, `npm audit fix` (multer, body-parser, qs), and an override `effect` 3.22.5 under Prisma's config loader (ReDoS, GHSA-7589-6fvf-x4pw).
 
 **Checks:** backend gate 338 unit and 20 end-to-end tests, npm audit clean; database gate (Docker running) 47 suites, 602 tests, including the new volume upload rules and a whole exam sent as multipart.
+
+## 2026-11-30 (later): The app uploads MRI volumes and shows the research report
+
+- **Upload form:** for MRI the clinician chooses the sequence of a volume file (T2-weighted, ADC map, high b-value DWI); a volume without one, or a sequence on another file, is stopped before it is queued. The queue sends `sequence` (Drift schema v4: `pending_uploads.sequence`, added in place). The list shows *MRI volume · T2-weighted (T2W)*.
+- **AI report:** research output gets the research disclaimer, a line that the models learnt from 1,500 MRI exams in three Dutch hospitals and have not been tested in Zambia, **Each part's result** (each model's score and notes), and the unit of the explanation numbers. No range is shown for research results.
+
+**Checks:** app gate passed: 309 tests, coverage 91.4%, APK build, OSV audit. New tests: upgrades from v1, v2 and v3 to v4, and a file queued at v3 still uploads; the queue sends the sequence; the form refuses a volume without its sequence and sends it once chosen; a research report shows the training note, each part's result, the notes and the units.

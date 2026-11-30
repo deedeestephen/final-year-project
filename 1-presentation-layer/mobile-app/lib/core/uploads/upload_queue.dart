@@ -82,6 +82,7 @@ class UploadQueue {
     required String patientServerId,
     required UploadKind kind,
     String? modality,
+    String? sequence,
     String? slideFormat,
     String? stain,
   }) async {
@@ -100,6 +101,7 @@ class UploadQueue {
             patientServerId: patientServerId,
             kind: kind.value,
             modality: Value(modality),
+            sequence: Value(sequence),
             slideFormat: Value(slideFormat),
             stain: Value(stain),
             filePath: copy.path,
@@ -160,6 +162,7 @@ class UploadQueue {
         fileName: u.fileName,
         fields: {
           'modality': ?u.modality,
+          'sequence': ?u.sequence,
           'format': ?u.slideFormat,
           'stain': ?u.stain,
           'clientUuid': u.id,

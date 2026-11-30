@@ -84,6 +84,28 @@ void main() {
     expect(await File(queued.filePath).exists(), isFalse);
   });
 
+  test('an MRI volume is sent with its sequence (ADR-015)', () async {
+    final id = await queue.enqueue(
+      sourcePath: source.path,
+      fileName: 'synthetic-adc.nii.gz',
+      patientLocalId: 'p-1',
+      patientServerId: 'server-1',
+      kind: UploadKind.imaging,
+      modality: 'MRI',
+      sequence: 'ADC',
+    );
+    expect((await rows()).single.sequence, 'ADC');
+    expect(await queue.process(), 1);
+    expect(
+      server.requests.single.body,
+      containsPair('fields', {
+        'modality': 'MRI',
+        'sequence': 'ADC',
+        'clientUuid': id,
+      }),
+    );
+  });
+
   test(
     'offline: waits with backoff and uploads when due, with the same id',
     () async {
