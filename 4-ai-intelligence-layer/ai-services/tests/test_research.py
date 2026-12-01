@@ -338,14 +338,15 @@ MRI = [
 
 
 @pytest.fixture(scope="module")
-def volumes(tmp_path_factory: pytest.TempPathFactory) -> dict[str, bytes]:
+def volumes(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Path]:
+    """The three MRI volumes saved on disk, as the endpoint saves uploaded parts."""
     pytest.importorskip("SimpleITK")
     pytest.importorskip("scipy")
     folder = tmp_path_factory.mktemp("mri")
     rng = np.random.default_rng(1)
     data = rng.normal(100, 10, (8, 128, 128)).astype(np.int16)
-    raw = write_volume(folder / "v.mha", data, (1.0, 1.0, 3.0))
-    return {i.storageKey: raw for i in MRI}
+    write_volume(folder / "v.mha", data, (1.0, 1.0, 3.0))
+    return {i.storageKey: folder / "v.mha" for i in MRI}
 
 
 def test_without_the_no_mri_ann_the_fusion_says_why() -> None:
@@ -383,7 +384,7 @@ def test_no_pirads_uses_the_ann_without_mri() -> None:
     assert any("version without MRI" in n for n in ann.notes)
 
 
-def test_a_whole_exam_runs_every_model(volumes: dict[str, bytes]) -> None:
+def test_a_whole_exam_runs_every_model(volumes: dict[str, Path]) -> None:
     result = research_router(fake_models()).infer(
         request(InferenceInputs(clinical=clinical(), imaging=MRI)), volumes
     )
@@ -400,7 +401,7 @@ def test_a_whole_exam_runs_every_model(volumes: dict[str, bytes]) -> None:
     assert result.outputs.pcaProbability == pytest.approx(0.75)
 
 
-def test_mri_without_pirads_is_not_mixed_into_the_fusion(volumes: dict[str, bytes]) -> None:
+def test_mri_without_pirads_is_not_mixed_into_the_fusion(volumes: dict[str, Path]) -> None:
     result = research_router(fake_models()).infer(
         request(InferenceInputs(clinical=clinical(pirads=None), imaging=MRI)), volumes
     )
@@ -410,7 +411,7 @@ def test_mri_without_pirads_is_not_mixed_into_the_fusion(volumes: dict[str, byte
 
 
 def test_when_the_prostate_is_not_found_both_mri_models_say_so(
-    volumes: dict[str, bytes],
+    volumes: dict[str, Path],
 ) -> None:
     result = research_router(fake_models(prostate=False)).infer(
         request(InferenceInputs(clinical=clinical(), imaging=MRI)), volumes
@@ -441,9 +442,9 @@ def client() -> Iterator[TestClient]:
     app.dependency_overrides.clear()
 
 
-def test_volumes_are_sent_as_multipart_parts(client: TestClient, volumes: dict[str, bytes]) -> None:
+def test_volumes_are_sent_as_multipart_parts(client: TestClient, volumes: dict[str, Path]) -> None:
     body = request(InferenceInputs(clinical=clinical(), imaging=MRI)).model_dump_json()
-    files = [(key, (key.rsplit("/", 1)[1], data)) for key, data in volumes.items()]
+    files = [(key, (key.rsplit("/", 1)[1], path.read_bytes())) for key, path in volumes.items()]
     res = client.post("/v1/infer", data={"request": body}, files=files, headers=AUTH)
     assert res.status_code == 200, res.text
     assert res.json()["outputs"]["modulesUsed"][0] == "unet_segmentation"
@@ -629,13 +630,165 @@ def test_the_kappa_is_one_for_perfect_grading_and_lower_otherwise() -> None:
     assert 0.5 < quadratic_weighted_kappa(grades, off_by_one) < 1.0
 
 
-def test_model_4_says_why_slides_are_not_analysed_and_is_not_listed() -> None:
+def test_without_its_files_model_4_says_so_and_is_not_listed() -> None:
     from app.research.providers import UnavailableHistopathology
 
     router = research_router(fake_models())
     assert "patch_cnn_mil_histopathology" not in {m.name for m in router.models()}
     reason = UnavailableHistopathology().unavailable_reason(InferenceInputs())
-    assert reason is not None and "installed but not connected" in reason
+    assert reason is not None and "not installed" in reason
+
+
+def write_slide(path: Path, tissue: bool = True) -> Path:
+    """A small pyramidal TIFF like a PANDA slide: level 0 and a 4x smaller level 1, white
+    background, and (if tissue) a pink-and-purple block of stained tissue."""
+    tifffile = pytest.importorskip("tifffile")
+    rng = np.random.default_rng(5)
+    level1 = np.full((900, 1100, 3), 255, np.uint8)
+    if tissue:
+        block = np.stack(
+            [
+                rng.integers(150, 230, (700, 800)),
+                rng.integers(60, 140, (700, 800)),
+                rng.integers(150, 220, (700, 800)),
+            ],
+            -1,
+        ).astype(np.uint8)
+        level1[100:800, 150:950] = block
+    level0 = np.repeat(np.repeat(level1, 4, 0), 4, 1)
+    with tifffile.TiffWriter(path) as tif:
+        tif.write(level0, tile=(256, 256), subifds=1, photometric="rgb")
+        tif.write(level1, tile=(256, 256), subfiletype=1, photometric="rgb")
+    return path
+
+
+def test_a_slide_is_tiled_normalised_and_compressed_as_in_the_notebook(tmp_path: Path) -> None:
+    pytest.importorskip("PIL")
+    from app.research.histopathology import N_TILES, TILE, get_tiles, prepare_slide, read_level
+
+    path = write_slide(tmp_path / "slide.tiff")
+    level = read_level(path)
+    assert level.shape == (900, 1100, 3)  # level 1, not the full resolution
+    tiles, frac = get_tiles(level)
+    assert tiles.shape == (N_TILES, TILE, TILE, 3)
+    assert list(frac) == sorted(frac, reverse=True)  # most tissue first
+    prepared = prepare_slide(path)
+    assert prepared.tiles.shape == (N_TILES, TILE, TILE, 3)
+    assert prepared.tiles.dtype == np.float32 and prepared.tiles.max() <= 255
+    assert prepared.tissue_tiles >= 2
+
+
+def test_a_slide_without_tissue_or_that_is_not_a_slide_is_refused(tmp_path: Path) -> None:
+    pytest.importorskip("PIL")
+    from app.research.histopathology import SlideError, prepare_slide
+
+    with pytest.raises(SlideError, match="too little tissue"):
+        prepare_slide(write_slide(tmp_path / "blank.tiff", tissue=False))
+    (tmp_path / "text.tiff").write_text("not a slide")
+    with pytest.raises(SlideError, match="could not be read"):
+        prepare_slide(tmp_path / "text.tiff")
+
+
+class OrdinalOutputs:
+    """Stands in for a MIL fold model: fixed ordinal outputs for any slide."""
+
+    def __init__(self, outputs: list[float]) -> None:
+        self.outputs = np.array([outputs], np.float32)
+
+    def predict(self, batch: Any, batch_size: int = 1, verbose: int = 0) -> np.ndarray:
+        return np.repeat(self.outputs, len(batch), 0)
+
+
+def test_the_grade_is_the_number_of_outputs_above_one_half_after_averaging() -> None:
+    from app.research.histopathology import PreparedSlide, grade
+
+    slide = PreparedSlide(
+        tiles=np.zeros((16, 256, 256, 3), np.float32), tissue_tiles=9, mean_tissue=0.5
+    )
+    result = grade(
+        [OrdinalOutputs([0.9, 0.8, 0.6, 0.2, 0.1]), OrdinalOutputs([0.9, 0.6, 0.3, 0.1, 0.0])],
+        slide,
+    )
+    assert result.isup == 2  # mean [0.9, 0.7, 0.45, 0.15, 0.05]: two above 0.5
+    assert result.p_significant == pytest.approx(0.7)
+
+
+def test_model_4_grades_every_slide_and_reports_the_highest(tmp_path: Path) -> None:
+    pytest.importorskip("PIL")
+    from app.contract import SlideInput
+    from app.providers.base import InferenceContext
+    from app.research.providers import ResearchHistopathology, ResearchModels
+
+    class Models(ResearchModels):
+        def mil(self) -> list[Any]:
+            return [OrdinalOutputs([0.95, 0.9, 0.8, 0.3, 0.1])]
+
+    slides = [SlideInput(storageKey=f"slides-deid/s{i}.tiff") for i in (1, 2)]
+    files = {
+        slides[0].storageKey: write_slide(tmp_path / "s1.tiff"),
+        slides[1].storageKey: write_slide(tmp_path / "s2.tiff", tissue=False),
+    }
+    provider = ResearchHistopathology(Models())
+    out = provider.run(
+        request(InferenceInputs(histopathology=slides)), {}, InferenceContext(files=files)
+    )
+    assert out.gleason_grade_group == 3
+    assert out.values["slides_graded"] == 1.0
+    assert any("Slide 2: The slide has too little tissue" in n for n in out.notes)
+    assert any("caught 92% of slides" in n for n in out.notes)
+    assert provider.unavailable_reason(InferenceInputs()) == "No histopathology slide was sent"
+
+
+def test_slides_are_sent_as_multipart_parts_too(tmp_path: Path) -> None:
+    pytest.importorskip("PIL")
+    from app.contract import SlideInput
+    from app.main import app, get_router
+    from app.research.providers import ResearchHistopathology, ResearchModels
+    from app.router import ModelRouter
+
+    class Models(ResearchModels):
+        def mil(self) -> list[Any]:
+            return [OrdinalOutputs([0.2, 0.1, 0.0, 0.0, 0.0])]
+
+    app.dependency_overrides[get_settings] = lambda: Settings(service_token=TOKEN)
+    app.dependency_overrides[get_router] = lambda: ModelRouter(
+        [ResearchHistopathology(Models())], ResearchXgboostFusionStandIn()
+    )
+    try:
+        key = "slides-deid/biopsy.tiff"
+        body = request(InferenceInputs(histopathology=[SlideInput(storageKey=key)]))
+        res = TestClient(app).post(
+            "/v1/infer",
+            data={"request": body.model_dump_json()},
+            files=[(key, ("biopsy.tiff", write_slide(tmp_path / "b.tiff").read_bytes()))],
+            headers=AUTH,
+        )
+    finally:
+        app.dependency_overrides.clear()
+    assert res.status_code == 200, res.text
+    result = res.json()["outputs"]
+    assert result["gleasonGradeGroup"] is None  # ISUP 0: no cancer on the graded tiles
+    assert "no cancer found" in result["moduleResults"][0]["notes"][0]
+
+
+class ResearchXgboostFusionStandIn:
+    """A fusion that has nothing to combine (Model 4 is not one of its inputs)."""
+
+    module = "xgboost_fusion"
+
+    @property
+    def info(self) -> Any:
+        from app.research.providers import ResearchXgboostFusion
+
+        return ResearchXgboostFusion.info
+
+    def unavailable_reason(self, inputs: InferenceInputs) -> str | None:
+        return None
+
+    def run(self, request: Any, upstream: Any, context: Any) -> Any:
+        from app.providers.base import ModuleSkippedError
+
+        raise ModuleSkippedError("Needs the clinical ANN without MRI, which is not installed yet")
 
 
 @installed

@@ -97,6 +97,14 @@ class ResearchModels:
             ),
         )
 
+    def has_mil(self) -> bool:
+        return is_installed(*catalog.MIL_MODELS)
+
+    def mil(self) -> list[Any]:
+        return cast(
+            list[Any], self._get("mil", lambda: [keras_model(n) for n in catalog.MIL_MODELS])
+        )
+
     def fusion(self) -> Fusion:
         return self._get(  # type: ignore[no-any-return]
             "fusion", lambda: Fusion(verified_path(catalog.FUSION_MODEL))
@@ -145,7 +153,7 @@ def prepared_exam(
                 raise ExamError(
                     f"The {SEQUENCE_NAMES[sequence]} file was not sent with the request"
                 )
-            data[sequence] = read_volume(context.files[keys[sequence]])
+            data[sequence] = read_volume(context.files[keys[sequence]].read_bytes())
         volume = standardised_volume(data["T2W"], data["ADC"], data["DWI_HBV"])
         exam = prepare(volume, gland_mask(volume[..., 0], models.gland()))
     except ExamError as err:
@@ -387,16 +395,82 @@ class ResearchXgboostFusion:
         )
 
 
-#: Why slides are not analysed yet, although Model 4 is trained and installed.
+#: Why slides are not graded on a machine without the Model 4 files.
 HISTOPATHOLOGY_NOT_CONNECTED = (
-    "Model 4 (histopathology) is installed but not connected yet: slides are not sent to the "
-    "AI until their label images can be removed, and the slide preparation (tiles and stain "
-    "normalisation) needs the Model 4 notebook"
+    "Model 4 (histopathology) is not installed on this AI service: "
+    "run python -m app.research.install"
 )
+
+#: Model 4's cut-off that caught 92% of slides with ISUP 2 or higher (model4_results.json).
+MIL_THRESHOLD_92 = 0.13058743
+
+
+class ResearchHistopathology:
+    """Model 4: the ISUP grade group of each slide sent; the highest is reported."""
+
+    module = "patch_cnn_mil_histopathology"
+    info = _info(module, "PATCH_CNN_MIL")
+
+    def __init__(self, models: ResearchModels) -> None:
+        self._models = models
+
+    def unavailable_reason(self, inputs: InferenceInputs) -> str | None:
+        return None if inputs.histopathology else "No histopathology slide was sent"
+
+    def run(
+        self,
+        request: InferenceRequest,
+        upstream: dict[str, ModuleOutput],
+        context: InferenceContext,
+    ) -> ModuleOutput:
+        from app.research.histopathology import MAX_SLIDES, SlideError, grade, prepare_slide
+
+        graded: list[tuple[int, Any, Any]] = []
+        problems: list[str] = []
+        for number, slide in enumerate(request.inputs.histopathology[:MAX_SLIDES], start=1):
+            path = context.files.get(slide.storageKey)
+            if path is None:
+                problems.append(f"Slide {number} was not sent with the request.")
+                continue
+            try:
+                prepared = prepare_slide(path)
+            except SlideError as err:
+                problems.append(f"Slide {number}: {err}.")
+                continue
+            graded.append((number, prepared, grade(self._models.mil(), prepared)))
+        if not graded:
+            raise ModuleSkippedError(" ".join(problems) or "No slide could be graded")
+        number, _, top = max(graded, key=lambda g: (g[2].isup, g[2].p_significant))
+        notes = [
+            f"Slide {n}: ISUP grade group {g.isup}"
+            + (" (no cancer found on the 16 tiles with the most tissue)" if g.isup == 0 else "")
+            + f"; chance of grade group 2 or higher {g.p_significant:.0%}; "
+            f"{p.tissue_tiles} of 16 tiles with tissue."
+            for n, p, g in graded
+        ]
+        if len(graded) > 1:
+            notes.append(f"The highest grade is reported (slide {number}).")
+        notes.extend(problems)
+        side = "above" if top.p_significant >= MIL_THRESHOLD_92 else "below"
+        notes.append(
+            f"In cross-validation the cut-off {MIL_THRESHOLD_92:.2f} caught 92% of slides with "
+            f"grade group 2 or higher; this result is {side} it."
+        )
+        return ModuleOutput(
+            probability=round(top.p_significant, 4),
+            gleason_grade_group=top.isup if top.isup >= 1 else None,
+            values={
+                "isup_grade_group": float(top.isup),
+                "p_isup_2_or_higher": round(top.p_significant, 4),
+                "slides_graded": float(len(graded)),
+                "threshold_92_sensitivity": round(MIL_THRESHOLD_92, 4),
+            },
+            notes=tuple(notes),
+        )
 
 
 class UnavailableHistopathology:
-    """Model 4 is trained, but slides are not analysed yet (and never sent)."""
+    """Used when the Model 4 files are not installed: slides are not graded."""
 
     module = "patch_cnn_mil_histopathology"
     info = ModelInfo(

@@ -7,6 +7,7 @@ but every result says which it was (`ModelInfo.provenance`).
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Protocol
 
 from app.contract import InferenceInputs, InferenceRequest, ModelInfo
@@ -30,10 +31,11 @@ class ModuleSkippedError(Exception):
 
 @dataclass
 class InferenceContext:
-    """What one analysis carries besides the request: the uploaded volumes by storage
-    key, and work shared between modules (the prepared MRI exam)."""
+    """What one analysis carries besides the request: the uploaded files (MRI volumes,
+    slides) saved on disk for the length of the analysis, by storage key, and work shared
+    between modules (the prepared MRI exam)."""
 
-    files: Mapping[str, bytes] = field(default_factory=dict)
+    files: Mapping[str, Path] = field(default_factory=dict)
     shared: dict[str, Any] = field(default_factory=dict)
 
 

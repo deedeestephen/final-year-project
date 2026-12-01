@@ -1539,3 +1539,21 @@ The owner added Model 4 from Kaggle (`model4_results_20261201_1214.zip`). It is 
 - **Not connected yet:** slides are not sent to the AI until their label images can be removed (R-1). The slide preparation (tile level, tissue selection, stain normalisation, how the five outputs give the grade) also needs the Model 4 notebook: guessing it would give wrong grades. The report says why under *Not used*.
 
 **Checks:** AI service 138 tests passed, 1 skipped; ruff and mypy strict clean.
+
+## 2026-12-01 (later): Model 4 grades slides in the AI service
+
+The owner added the Model 4 notebook (`model4-cnn.ipynb`). `app/research/histopathology.py` copies its slide preparation:
+- tifffile at level 1, white padding to whole 256 × 256 tiles;
+- tissue is where the darkest channel is below 220, and the 16 tiles with the most tissue are kept;
+- the notebook's Macenko normalisation, with its reference, for tiles with more than 10% tissue;
+- the same JPEG (quality 90) round trip as the training mosaics.
+
+Its decoding: the ISUP grade group is the number of outputs above 0.5, and the second output is the chance of grade group 2 or higher. The five fold models are averaged.
+
+- `ResearchHistopathology` grades up to 2 slides per analysis and reports the highest grade, with a note per slide and the cut-off from cross-validation. ISUP 0 is reported as "no cancer found on the 16 tiles with the most tissue". A slide with fewer than 2 tissue tiles is refused, as in the notebook's cleaning.
+- Uploaded parts are now saved to disk for the length of an analysis: MRI volumes up to 256 MB, slides up to 2 GB.
+- The best Model 4 (E2) averages its tiles, so there are no attention weights; the report says so.
+- Timing: about 43 s per slide for the five fold models, 11 s to load them once, 0.5 s to prepare a 40 MB slide.
+- Dependencies (research extra): tifffile, imagecodecs, Pillow; pip-audit clean.
+
+**Checks:** AI gate 143 tests passed, 1 skipped, coverage 91.6%. Synthetic pyramidal TIFFs test the level, the tiling order, the refusals, the averaging and decoding, the highest-grade rule and the multipart path. Still to do: the backend must remove slide label images before sending slides (R-1), and the check on real PANDA slides.

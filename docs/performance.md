@@ -148,7 +148,7 @@ Measured on 30 November 2026 on the same laptop (8 processor threads; the models
 | ResNet-50, 5 fold models × 20 slices | 12.4 s |
 | **One exam, after the first** | **about 41 s** |
 
-Reading and resampling the three volumes adds a few seconds. The clinical ANN and the fusion take milliseconds. An analysis is queued by the backend and runs in the background, so nobody waits on a screen; `AI_TIMEOUT_MS` is 180,000 and one analysis runs at a time in the AI service. A GPU would cut this to a few seconds; none is needed.
+Reading and resampling the three volumes adds a few seconds. Model 4 grades a slide in about 43 s: the five fold models each encode 16 tiles of 256 × 256 with EfficientNet-B0. Loading them once takes about 11 s, and preparing a 40 MB slide takes 0.5 s. That is why at most 2 slides are graded per analysis. The clinical ANN and the fusion take milliseconds. An analysis is queued by the backend and runs in the background, so nobody waits on a screen; `AI_TIMEOUT_MS` is 180,000 and one analysis runs at a time in the AI service. A GPU would cut this to a few seconds; none is needed.
 
 ### Why bulk sync is slow: the audit chain
 
