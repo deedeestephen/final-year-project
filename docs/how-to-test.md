@@ -337,14 +337,16 @@ You can do this on the phone (see Phase 9 above). The steps below test the serve
 Your four trained models replace the practice ones once they are installed on this PC. Do this once:
 
 - [ ] **Install.** In `4-ai-intelligence-layer\ai-services`, run `.venv\Scripts\python -m pip install -e ".[research]"`, then `.venv\Scripts\python -m app.research.install` (it reads the zips in `Downloads\AI Models`).
-  → *"Installed 14 files."* Then restart with `dev-down.ps1` and `dev-up.ps1`.
+  → *"Installed 21 files."* Then restart with `dev-down.ps1` and `dev-up.ps1`.
 - [ ] Open http://127.0.0.1:8000/v1/health.
   → `"mode": "research-model"`.
 
 Then, on the phone as the clinician:
 
 - [ ] **Clinical values only.** Give a made-up patient a screening record with PSA, prostate volume and PI-RADS, record AI consent, and tap **Request AI analysis**. Open the report.
-  → The banner says it is research output, not a diagnosis. A line says the models learnt from Dutch hospitals and have not been tested in Zambia. **Each part's result** shows *Clinical values (ANN)* with its score and the note that DRE, free PSA, biopsy history, family history and symptoms are not used. Until the no-MRI ANN is installed, *Combined result (XGBoost)* is under *Not used* with that reason.
+  → The banner says it is research output, not a diagnosis. A line says the models learnt from Dutch hospitals and have not been tested in Zambia. **Each part's result** shows *Clinical values (ANN)* with its score and the note that DRE, free PSA, biopsy history, family history and symptoms are not used. *Combined result (XGBoost)* shows its score with the note that the installed fusion file's scores are squeezed, so no cut-off is applied (until Model 5 is re-saved; see [ai-model-test-report.md](ai-model-test-report.md)).
+- [ ] **Clinical values without PI-RADS.** Give another made-up patient a record with PSA and prostate volume but no PI-RADS, and request an analysis.
+  → *Clinical values (ANN)* says the version without MRI was used, and *Combined result (XGBoost)* says *Without MRI*.
 - [ ] **A whole MRI exam.** Under **Images and slides**, add three files for the same patient: the `_t2w.mha` file with sequence *T2-weighted (T2W)*, `_adc.mha` with *ADC map* and `_hbv.mha` with *High b-value DWI* (the public PI-CAI check exam in `Downloads\AI Models\picai-check`; delete these afterwards). Request an analysis.
   → It takes about a minute. The report shows the prostate outline's size and the lesion values, the ResNet-50 score, and the combined result *with MRI*.
 - [ ] **A volume without its sequence.** Pick a `.mha` file and leave the sequence as *Not a volume file*. Tap **Save and upload**.

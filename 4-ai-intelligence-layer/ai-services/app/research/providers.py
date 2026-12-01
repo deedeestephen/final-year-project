@@ -107,7 +107,8 @@ class ResearchModels:
 
     def fusion(self) -> Fusion:
         return self._get(  # type: ignore[no-any-return]
-            "fusion", lambda: Fusion(verified_path(catalog.FUSION_MODEL))
+            "fusion",
+            lambda: Fusion(verified_path(catalog.FUSION_MODEL), catalog.FUSION_CUTOFFS_FIT),
         )
 
 
@@ -369,22 +370,27 @@ class ResearchXgboostFusion:
                 "with a PI-RADS score, so this result uses the clinical values only."
             )
         context.shared["fusion_features"] = features
-        probability = self._models.fusion().probability(features)
-        threshold = THRESHOLD_FULL if with_mri else THRESHOLD_NO_MRI
-        side = "above" if probability >= threshold else "below"
-        notes.append(
-            f"{'With' if with_mri else 'Without'} MRI. In cross-validation the cut-off "
-            f"{threshold:.2f} caught 92% of cancers; this result is {side} it."
-        )
-        return ModuleOutput(
-            probability=round(probability, 4),
-            values={
-                "fusion_prob": round(probability, 4),
-                "with_mri": 1.0 if with_mri else 0.0,
-                "threshold_92_sensitivity": round(threshold, 4),
-            },
-            notes=tuple(notes),
-        )
+        fusion = self._models.fusion()
+        probability = fusion.probability(features)
+        values = {"fusion_prob": round(probability, 4), "with_mri": 1.0 if with_mri else 0.0}
+        if fusion.cutoffs_fit:
+            threshold = THRESHOLD_FULL if with_mri else THRESHOLD_NO_MRI
+            side = "above" if probability >= threshold else "below"
+            notes.append(
+                f"{'With' if with_mri else 'Without'} MRI. In cross-validation the cut-off "
+                f"{threshold:.2f} caught 92% of cancers; this result is {side} it."
+            )
+            values["threshold_92_sensitivity"] = round(threshold, 4)
+        else:
+            low, high = catalog.FUSION_TRAINING_BANDS["with_mri" if with_mri else "without_mri"]
+            notes.append(
+                f"{'With' if with_mri else 'Without'} MRI. The installed fusion file stopped "
+                f"training early, so its scores are squeezed: the 1,500 training exams scored "
+                f"between {low:.2f} and {high:.2f}. Compare patients by this score; do not read "
+                "it as a percentage risk. The cut-off that caught 92% of cancers in "
+                "cross-validation does not fit this file, so none is applied."
+            )
+        return ModuleOutput(probability=round(probability, 4), values=values, notes=tuple(notes))
 
     def explain(self, context: InferenceContext) -> Explanation:
         features = context.shared.get("fusion_features")

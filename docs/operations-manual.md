@@ -329,7 +329,7 @@ Run these in `3-application-logic\backend`:
 
 ### 5.7 The API explorer
 
-http://localhost:3000/api/docs lists every route with its inputs and outputs. To try one: sign in through `POST /api/v1/auth/login`, copy the `accessToken`, click **Authorize** and paste it. The same description is saved in `2-api-gateway/openapi/openapi.json`.
+http://localhost:3000/api/docs lists every route with its inputs and outputs. To try one: sign in through `POST /api/v1/auth/login`, copy the `accessToken`, click **Authorize** and paste it. The same description is saved in `2-api-gateway/openapi/openapi.json`, which Postman and Insomnia import directly. To test by hand, `2-api-gateway/api-endpoints.txt` lists every request (and the AI service's) with who may call it and an example body; `npm run openapi:export` writes both files, and the quality gate fails when either is out of date.
 
 ### 5.8 Adding a new route
 
@@ -476,7 +476,7 @@ A separate Python program (FastAPI) in `4-ai-intelligence-layer/ai-services`. On
 | `POST /v1/infer` | runs an analysis; the MRI volumes come as multipart parts (contract v0.7) |
 | `POST /v1/chat/answer` | finds the reviewed passages for a question and returns the answer |
 
-**The models ([ADR-015](decisions/ADR-015-owner-trained-research-models.md)).** Your four trained models run here once they are installed: the U-Net (prostate and lesion outlines), the ResNet-50 (MRI slices), the clinical ANN and the XGBoost fusion. Without them the service falls back to labelled development mocks (*"DEVELOPMENT MOCK DATA — NOT A CLINICAL RESULT"*). Model 4 (histopathology) was not trained.
+**The models ([ADR-015](decisions/ADR-015-owner-trained-research-models.md)).** Your five trained models run here once they are installed: the U-Net (prostate and lesion outlines), the ResNet-50 (MRI slices), the clinical ANN (with and without PI-RADS), the MIL model for biopsy slides and the XGBoost fusion. Without them the service falls back to labelled development mocks (*"DEVELOPMENT MOCK DATA — NOT A CLINICAL RESULT"*). The test results are in [ai-model-test-report.md](ai-model-test-report.md); until Model 5 is re-saved, its score is shown without a cut-off.
 
 | What | How |
 |---|---|

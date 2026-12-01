@@ -1582,3 +1582,14 @@ The backend now makes an AI copy of every slide at upload (`services/imaging/dei
 - workflows: 14 tests, including a labelled slide through the real AI service;
 - app: 310 tests, coverage 91.7%;
 - docs: the manual's code pictures, PDF and web page were rebuilt, and the database diagrams redrawn.
+
+## 2026-12-01 (evening): Model 3 without PI-RADS, all five models tested, API list
+
+The owner downloaded the two missing Model 3 files from Kaggle (`ann_nomri_final.keras`, `ann_nomri_preprocessing.joblib`).
+
+- **Installed:** pinned in `catalog.py` as loose files and installed with the rest (21 files; a second install is byte-identical). The pickle was opened only by the allow-list unpickler and written as JSON. The service's output equals the original `.keras` file run with the pickle's own fitted numbers. On the 1,500 PI-CAI exams it scores AUC 0.762 (0.714 in cross-validation). Model 5 now runs with all nine inputs.
+- **All five models tested** ([ai-model-test-report.md](ai-model-test-report.md)). A separate AI service in research mode was sent the backend's multipart requests: clinical values, a synthetic MRI exam and two synthetic slides de-identified by the backend. All five ran together (137.7 s with model loading); clinical-only requests answer in under 0.1 s. The full ANN scores AUC 0.891 on the 1,500 exams (public clinical sheet), 0.870 in cross-validation.
+- **Found: Model 5's saved file stopped training at 18 trees.** Notebook cell 25 used early stopping on a 15% hold-out; the folds used 183 trees. Its scores are squeezed (0.32–0.63 with MRI, 0.44–0.57 without), so both 92% cut-offs fall below every patient and the note would have called everyone "above". `catalog.FUSION_CUTOFFS_FIT = False` now drops the cut-off and says to compare patients by the score instead; a test recomputes the bands and the flag from the owner's table. With 183 trees and no early stopping, the scores spread from 0.02 to 0.93 and cross-validation gives the notebook's AUCs (0.870 and 0.737), so the owner gets one cell to re-save the model. `Fusion` now also loads a file without `best_iteration` (all trees).
+- **API list for Insomnia and Postman:** `2-api-gateway/api-endpoints.txt`, written by `npm run openapi:export` from the same running app as `openapi.json` (`src/gateway/api-list.ts`), and checked with it by `openapi:check`. It covers the 75 backend requests (who may call each one, from the route rules; path and query values; example JSON bodies; form-data fields; success codes), signing in with the demo accounts, the AI service's four requests, and the outside services the project calls.
+
+**Checks:** AI service 147 tests passed, 1 skipped (4 new: no cut-off for a squeezed file, a file without early stopping, the no-MRI ANN on the owner's exams, the bands and flag from the owner's table); ruff, format and mypy clean. Backend: `api-list.spec.ts` (5), openapi check.

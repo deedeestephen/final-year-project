@@ -672,7 +672,7 @@ npm run dev     # then open http://localhost:5173
 </tbody>
 </table></div>
 <h3 id="57-the-api-explorer">5.7 The API explorer</h3>
-<p>http://localhost:3000/api/docs lists every route with its inputs and outputs. To try one: sign in through <code>POST /api/v1/auth/login</code>, copy the <code>accessToken</code>, click <strong>Authorize</strong> and paste it. The same description is saved in <code>2-api-gateway/openapi/openapi.json</code>.</p>
+<p>http://localhost:3000/api/docs lists every route with its inputs and outputs. To try one: sign in through <code>POST /api/v1/auth/login</code>, copy the <code>accessToken</code>, click <strong>Authorize</strong> and paste it. The same description is saved in <code>2-api-gateway/openapi/openapi.json</code>, which Postman and Insomnia import directly. To test by hand, <code>2-api-gateway/api-endpoints.txt</code> lists every request (and the AI service's) with who may call it and an example body; <code>npm run openapi:export</code> writes both files, and the quality gate fails when either is out of date.</p>
 <h3 id="58-adding-a-new-route">5.8 Adding a new route</h3>
 <ol>
 <li>Pick the feature folder in <code>src/services/</code> (or create one with a module, controller and service).</li>
@@ -878,7 +878,7 @@ docker compose -f $compose --env-file .env stop         # stop, keep the data
 </tr>
 </tbody>
 </table></div>
-<p><strong>The models (<a href="https://github.com/deedeestephen/final-year-project/blob/main/docs/decisions/ADR-015-owner-trained-research-models.md" target="_blank" rel="noopener">ADR-015</a>).</strong> Your four trained models run here once they are installed: the U-Net (prostate and lesion outlines), the ResNet-50 (MRI slices), the clinical ANN and the XGBoost fusion. Without them the service falls back to labelled development mocks (<em>"DEVELOPMENT MOCK DATA — NOT A CLINICAL RESULT"</em>). Model 4 (histopathology) was not trained.</p>
+<p><strong>The models (<a href="https://github.com/deedeestephen/final-year-project/blob/main/docs/decisions/ADR-015-owner-trained-research-models.md" target="_blank" rel="noopener">ADR-015</a>).</strong> Your five trained models run here once they are installed: the U-Net (prostate and lesion outlines), the ResNet-50 (MRI slices), the clinical ANN (with and without PI-RADS), the MIL model for biopsy slides and the XGBoost fusion. Without them the service falls back to labelled development mocks (<em>"DEVELOPMENT MOCK DATA — NOT A CLINICAL RESULT"</em>). The test results are in <a href="https://github.com/deedeestephen/final-year-project/blob/main/docs/ai-model-test-report.md" target="_blank" rel="noopener">ai-model-test-report.md</a>; until Model 5 is re-saved, its score is shown without a cut-off.</p>
 <div class="scroll"><table>
 <thead>
 <tr>

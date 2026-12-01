@@ -254,6 +254,9 @@ def test_the_scores_follow_the_notebooks() -> None:
 
 
 class FakeFusion:
+    def __init__(self, cutoffs_fit: bool = True) -> None:
+        self.cutoffs_fit = cutoffs_fit
+
     def probability(self, values: dict[str, float]) -> float:
         return 0.75 if not math.isnan(values.get("img_prob", math.nan)) else 0.40
 
@@ -261,7 +264,7 @@ class FakeFusion:
         return {"Age": 0.1}
 
 
-def fake_models(nomri: bool = True, prostate: bool = True) -> Any:
+def fake_models(nomri: bool = True, prostate: bool = True, cutoffs_fit: bool = True) -> Any:
     from app.research.providers import ResearchModels
 
     lesion = np.zeros((256, 256), np.float32)
@@ -291,7 +294,7 @@ def fake_models(nomri: bool = True, prostate: bool = True) -> Any:
             return ClinicalAnn(LinearModel([0.0] * 4, bias=0.3), four)
 
         def fusion(self) -> Any:
-            return FakeFusion()
+            return FakeFusion(cutoffs_fit)
 
     return Fakes()
 
@@ -373,6 +376,43 @@ def test_clinical_values_only_use_the_fusion_without_mri() -> None:
     assert fused.values["with_mri"] == 0.0
     assert any("0.33 caught 92% of cancers" in n for n in fused.notes)
     assert {e.module for e in result.explanations} == {"ann_clinical", "xgboost_fusion"}
+
+
+def test_a_fusion_file_whose_scores_do_not_fit_the_cut_offs_gets_no_cut_off() -> None:
+    result = research_router(fake_models(cutoffs_fit=False)).infer(
+        request(InferenceInputs(clinical=clinical()))
+    )
+    fused = {r.module: r for r in result.outputs.moduleResults}["xgboost_fusion"]
+    assert fused.probability == pytest.approx(0.40)
+    assert "threshold_92_sensitivity" not in fused.values
+    assert not any("caught 92% of cancers;" in n for n in fused.notes)
+    low, high = catalog.FUSION_TRAINING_BANDS["without_mri"]
+    assert any(f"between {low:.2f} and {high:.2f}" in n for n in fused.notes)
+    assert any("do not read it as a percentage risk" in n for n in fused.notes)
+
+
+def test_a_fusion_file_trained_for_a_fixed_number_of_trees_uses_them_all(
+    tmp_path: Path,
+) -> None:
+    """What the notebook's fixed final cell saves: no early stopping, no best_iteration."""
+    xgb = pytest.importorskip("xgboost")
+    from app.research.fusion import FEATURES, Fusion
+
+    rng = np.random.default_rng(0)
+    x = rng.normal(size=(200, len(FEATURES)))
+    y = (x[:, 1] + rng.normal(scale=0.5, size=200) > 0).astype(int)
+    booster = xgb.train(
+        {"objective": "binary:logistic", "max_depth": 2},
+        xgb.DMatrix(x, label=y, feature_names=list(FEATURES)),
+        num_boost_round=7,
+    )
+    assert booster.attr("best_iteration") is None
+    booster.save_model(tmp_path / "fusion.json")
+    fusion = Fusion(tmp_path / "fusion.json")
+    assert fusion.trees == 7
+    row = dict(zip(FEATURES, x[0].tolist(), strict=True))
+    expected = booster.predict(xgb.DMatrix(x[:1], feature_names=list(FEATURES)))[0]
+    assert fusion.probability(row) == pytest.approx(float(expected), abs=1e-6)
 
 
 def test_no_pirads_uses_the_ann_without_mri() -> None:
@@ -557,7 +597,87 @@ SOURCES_PRESENT = (
 ).is_file()
 
 
-@pytest.mark.skipif(not SOURCES_PRESENT, reason="the owner's result files are not on this machine")
+def training_exams() -> tuple[np.ndarray, list[dict[str, float]], list[dict[str, float]]]:
+    """The 1,500 PI-CAI exams of fusion_table.csv: label, clinical values (cleaned by the
+    service's own code) and the nine fusion inputs as the notebook stored them."""
+    from app.research.evaluation import _csv
+    from app.research.fusion import FEATURES
+    from app.research.install import DEFAULT_SOURCE_DIR
+
+    def num(v: str) -> float:
+        return math.nan if v in ("", "nan") else float(v)
+
+    def given(v: float) -> float | None:
+        return None if math.isnan(v) else v
+
+    rows = _csv(DEFAULT_SOURCE_DIR, "fusion_table.csv")
+    y = np.array([int(r["y"]) for r in rows])
+    values = []
+    for r in rows:
+        age = given(num(r["patient_age"]))
+        values.append(
+            clinical_values(
+                ClinicalInputs(
+                    ageYears=None if age is None else int(age),
+                    psaNgMl=given(num(r["psa"])),
+                    prostateVolumeMl=given(num(r["prostate_volume"])),
+                )
+            )
+        )
+    stored = [{f: num(r[f]) for f in FEATURES} for r in rows]
+    return y, values, stored
+
+
+needs_sources = pytest.mark.skipif(
+    not SOURCES_PRESENT, reason="the owner's result files are not on this machine"
+)
+
+
+@installed
+@needs_sources
+def test_the_installed_no_mri_ann_ranks_the_training_exams_as_measured() -> None:
+    from app.research.evaluation import auc
+    from app.research.providers import ResearchModels
+
+    nomri = ResearchModels().ann_nomri()
+    # Checked on 2026-12-01 against the original .keras file with the pickle's own fitted
+    # medians, means and scales: same features and scaling as the full ANN, without PI-RADS.
+    assert nomri.preprocessing.features == FEATURES5[:4]
+    assert nomri.probability(clinical_values(clinical(pirads=None))) == pytest.approx(
+        0.4720, abs=1e-3
+    )
+    y, values, _ = training_exams()
+    prep = nomri.preprocessing
+    p = nomri._predict(np.stack([prep.raw(v) for v in values]))
+    # Trained on these exams, so above its cross-validation AUC (0.714), as measured.
+    assert auc(y, p) == pytest.approx(0.7624, abs=1e-3)
+
+
+@installed
+@needs_sources
+def test_the_fusion_cut_off_flag_and_bands_match_the_installed_file() -> None:
+    from app.research.fusion import MRI_FEATURES, THRESHOLD_FULL, THRESHOLD_NO_MRI
+    from app.research.providers import ResearchModels
+
+    fusion = ResearchModels().fusion()
+    _, _, stored = training_exams()
+    with_mri = np.array([fusion.probability(s) for s in stored])
+    without = np.array(
+        [fusion.probability({**s, **dict.fromkeys(MRI_FEATURES, math.nan)}) for s in stored]
+    )
+    measured = {
+        "with_mri": (round(float(with_mri.min()), 3), round(float(with_mri.max()), 3)),
+        "without_mri": (round(float(without.min()), 3), round(float(without.max()), 3)),
+    }
+    assert measured == catalog.FUSION_TRAINING_BANDS
+    fits = with_mri.min() < THRESHOLD_FULL < with_mri.max() and (
+        without.min() < THRESHOLD_NO_MRI < without.max()
+    )
+    assert catalog.FUSION_CUTOFFS_FIT == fits
+    assert fusion.cutoffs_fit == fits
+
+
+@needs_sources
 def test_the_committed_evaluation_files_are_what_the_results_give() -> None:
     from app.research.evaluation import REGISTRY_DIR, build
 
