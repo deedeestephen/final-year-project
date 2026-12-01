@@ -387,20 +387,28 @@ class ResearchXgboostFusion:
         )
 
 
+#: Why slides are not analysed yet, although Model 4 is trained and installed.
+HISTOPATHOLOGY_NOT_CONNECTED = (
+    "Model 4 (histopathology) is installed but not connected yet: slides are not sent to the "
+    "AI until their label images can be removed, and the slide preparation (tiles and stain "
+    "normalisation) needs the Model 4 notebook"
+)
+
+
 class UnavailableHistopathology:
-    """Model 4 was not trained: slides are never analysed (and never sent)."""
+    """Model 4 is trained, but slides are not analysed yet (and never sent)."""
 
     module = "patch_cnn_mil_histopathology"
     info = ModelInfo(
         name=module,
         architecture="PATCH_CNN_MIL",
-        version="not-trained",
+        version="not-connected",
         provenance="RESEARCH_MODEL",
         evaluation=None,
     )
 
     def unavailable_reason(self, inputs: InferenceInputs) -> str | None:
-        return "No histopathology model has been trained (Model 4)"
+        return HISTOPATHOLOGY_NOT_CONNECTED
 
     def run(
         self,
@@ -408,7 +416,7 @@ class UnavailableHistopathology:
         upstream: dict[str, ModuleOutput],
         context: InferenceContext,
     ) -> ModuleOutput:
-        raise ModuleSkippedError("No histopathology model has been trained (Model 4)")
+        raise ModuleSkippedError(HISTOPATHOLOGY_NOT_CONNECTED)
 
 
 CORE_FILES = (

@@ -1,0 +1,41 @@
+{
+  "model": "patch_cnn_mil_histopathology",
+  "architecture": "PATCH_CNN_MIL",
+  "version": "panda-2026-12-01-e2",
+  "testSet": {
+    "name": "PANDA public training set: out-of-fold predictions, 5-fold cross-validation",
+    "cases": 10614,
+    "positives": 5057,
+    "source": "PANDA challenge (Bulten et al., 2022): prostate biopsy slides from Radboud University Medical Center (Netherlands) and Karolinska Institutet (Sweden)",
+    "notebook": "model 4 (results files)"
+  },
+  "overall": {
+    "auc": 0.9026,
+    "auc95ci": [
+      0.8966,
+      0.9081
+    ],
+    "threshold": 0.1306,
+    "sensitivity": 0.9201,
+    "specificity": 0.582,
+    "measure": "Finding ISUP grade group 2 or higher"
+  },
+  "grading": {
+    "quadraticWeightedKappa": 0.8016,
+    "exactGradeAccuracy": 0.5839,
+    "withinOneGrade": 0.8838
+  },
+  "byGroup": {
+    "laboratory": {
+      "radboud": {
+        "auc": 0.8928,
+        "cases": 5160
+      },
+      "karolinska": {
+        "auc": 0.8942,
+        "cases": 5454
+      }
+    }
+  },
+  "notes": "Internal validation: every slide was graded by a model that never saw it, but the settings were chosen on the same data. Positives are ISUP grade group 2 or higher (clinically significant). Trained and tested on two European laboratories only; not validated on Zambian slides, stains or scanners."
+}

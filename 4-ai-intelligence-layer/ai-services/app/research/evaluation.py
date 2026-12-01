@@ -107,8 +107,73 @@ def _json(source_dir: Path, member: str) -> Any:
     return json.loads(source_bytes(source_dir, source))
 
 
+def quadratic_weighted_kappa(true: np.ndarray, pred: np.ndarray, classes: int = 6) -> float:
+    """Agreement between two gradings on an ordered scale (here ISUP 0-5), as used by the
+    PANDA challenge: 1 is perfect, 0 is chance."""
+    observed = np.zeros((classes, classes))
+    for t, q in zip(true, pred, strict=True):
+        observed[t, q] += 1
+    i, j = np.indices((classes, classes))
+    weights = (i - j) ** 2 / (classes - 1) ** 2
+    expected = np.outer(observed.sum(1), observed.sum(0)) / observed.sum()
+    return float(1 - (weights * observed).sum() / (weights * expected).sum())
+
+
 class EvaluationError(Exception):
     pass
+
+
+PANDA_TEST_SET = {
+    "name": "PANDA public training set: out-of-fold predictions, 5-fold cross-validation",
+    "cases": 10614,
+    "positives": 5057,
+    "source": "PANDA challenge (Bulten et al., 2022): prostate biopsy slides from Radboud "
+    "University Medical Center (Netherlands) and Karolinska Institutet (Sweden)",
+    "notebook": "model 4 (results files)",
+}
+PANDA_NOTES = (
+    "Internal validation: every slide was graded by a model that never saw it, but the "
+    "settings were chosen on the same data. Positives are ISUP grade group 2 or higher "
+    "(clinically significant). Trained and tested on two European laboratories only; not "
+    "validated on Zambian slides, stains or scanners."
+)
+
+
+def histopathology(source_dir: Path) -> dict[str, Any]:
+    """Model 4: grading agreement (quadratic weighted kappa) and finding ISUP 2 or higher."""
+    rows = _csv(source_dir, "oof_panda.csv")
+    results = _json(source_dir, "model4_results.json")
+    true = np.array([int(r["isup_true"]) for r in rows])
+    pred = np.array([int(r["isup_pred"]) for r in rows])
+    prob = np.array([float(r["prob_csPCa"]) for r in rows])
+    lab = np.array([r["provider"] for r in rows])
+    y = (true >= 2).astype(int)
+    if len(rows) != PANDA_TEST_SET["cases"] or int(y.sum()) != PANDA_TEST_SET["positives"]:
+        raise EvaluationError("the PANDA predictions are not the 10,614 slides expected")
+    value, kappa = auc(y, prob), quadratic_weighted_kappa(true, pred)
+    if abs(value - results["AUC_ISUP>=2"]) > 1e-9:
+        raise EvaluationError(f"AUC {value} differs from the notebook's {results['AUC_ISUP>=2']}")
+    if abs(kappa - results["QWK"]) > 1e-9:
+        raise EvaluationError(f"kappa {kappa} differs from the notebook's {results['QWK']}")
+    return {
+        "model": "patch_cnn_mil_histopathology",
+        "architecture": "PATCH_CNN_MIL",
+        "version": catalog.VERSIONS["patch_cnn_mil_histopathology"],
+        "testSet": PANDA_TEST_SET,
+        "overall": {
+            "auc": round(value, 4),
+            "auc95ci": auc_ci(y, prob),
+            **at_threshold(y, prob, float(results["threshold_92_sensitivity"])),
+            "measure": "Finding ISUP grade group 2 or higher",
+        },
+        "grading": {
+            "quadraticWeightedKappa": round(kappa, 4),
+            "exactGradeAccuracy": round(float((true == pred).mean()), 4),
+            "withinOneGrade": round(float((abs(true - pred) <= 1).mean()), 4),
+        },
+        "byGroup": {"laboratory": by_group(y, prob, lab, ("radboud", "karolinska"))},
+        "notes": PANDA_NOTES,
+    }
 
 
 def build(source_dir: Path = DEFAULT_SOURCE_DIR) -> dict[str, dict[str, Any]]:
@@ -223,6 +288,7 @@ def build(source_dir: Path = DEFAULT_SOURCE_DIR) -> dict[str, dict[str, Any]]:
             ),
             external=m5["external"],
         ),
+        "patch_cnn_mil_histopathology": histopathology(source_dir),
     }
 
 

@@ -46,8 +46,8 @@ class ModelRouter:
         return "research-model" if real else "development-mock"
 
     def models(self) -> list[ModelInfo]:
-        # A module with no trained model (version "not-trained") is not a model version.
-        return [m.info for m in [*self._modules, self._fusion] if m.info.version != "not-trained"]
+        # A module that cannot run yet ("not-connected") is not a model version.
+        return [m.info for m in [*self._modules, self._fusion] if m.info.version != "not-connected"]
 
     def infer(
         self, request: InferenceRequest, files: Mapping[str, bytes] | None = None

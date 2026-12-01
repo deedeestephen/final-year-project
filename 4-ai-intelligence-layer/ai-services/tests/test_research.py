@@ -615,3 +615,35 @@ def test_the_resnet_explanation_is_an_image_of_the_top_slice() -> None:
     explanation = provider.explain(InferenceContext(shared={"exam": exam, "top_slice": 1}))
     assert explanation.kind == "GRADCAM" and explanation.artifact is not None
     assert provider.explain(InferenceContext()).unavailableReason == "Not computed"
+
+
+# --- Model 4 (histopathology) ------------------------------------------------------------
+
+
+def test_the_kappa_is_one_for_perfect_grading_and_lower_otherwise() -> None:
+    from app.research.evaluation import quadratic_weighted_kappa
+
+    grades = np.array([0, 1, 2, 3, 4, 5, 2, 3])
+    assert quadratic_weighted_kappa(grades, grades) == pytest.approx(1.0)
+    off_by_one = np.clip(grades + 1, 0, 5)
+    assert 0.5 < quadratic_weighted_kappa(grades, off_by_one) < 1.0
+
+
+def test_model_4_says_why_slides_are_not_analysed_and_is_not_listed() -> None:
+    from app.research.providers import UnavailableHistopathology
+
+    router = research_router(fake_models())
+    assert "patch_cnn_mil_histopathology" not in {m.name for m in router.models()}
+    reason = UnavailableHistopathology().unavailable_reason(InferenceInputs())
+    assert reason is not None and "installed but not connected" in reason
+
+
+@installed
+def test_the_installed_mil_models_take_sixteen_tiles_and_give_five_ordinal_outputs() -> None:
+    from app.research.runtime import keras_model, predict
+
+    for name in catalog.MIL_MODELS:
+        model = keras_model(name)
+        out = predict(model, np.zeros((1, 16, 256, 256, 3), np.float32), batch_size=1)
+        assert out.shape == (1, 5)
+        assert ((out >= 0) & (out <= 1)).all()

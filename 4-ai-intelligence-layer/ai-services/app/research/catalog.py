@@ -35,6 +35,7 @@ _M2 = "model2_models_20261119_1316.zip"
 _M2_RESULTS = "model2_results_20261119_1316.zip"
 _M3 = "model3_results_20261118_1726.zip"
 _M5 = "model5_results_20261119_1406.zip"
+_M4 = "model4_results_20261201_1214.zip"
 
 SOURCES: tuple[Source, ...] = (
     # Model 1: prostate outline (Medical Segmentation Decathlon) and five lesion folds (PI-CAI).
@@ -148,6 +149,33 @@ SOURCES: tuple[Source, ...] = (
     Source(
         _M5, "fusion_table.csv", "f651df97bc50de6e0a4273856853fec446e0c86e7d086ae27b2987a8b5b9d6f5"
     ),
+    # Model 4: one attention-free MIL model per fold (EfficientNet-B0 tile encoder, mean
+    # pooling, ordinal ISUP output), trained on the PANDA biopsy slides.
+    *(
+        Source(_M4, f"mil_fold{fold}.keras", digest, f"mil_fold{fold}.keras")
+        for fold, digest in enumerate(
+            (
+                "9e2fd46154581b25e45dd60075e7a83a77112d0ece499aa91c433679e6381656",
+                "8b485fca68ebee0e1a76d78860a4910ead8d6ed9806e66ff71b25c2c28be1c9c",
+                "f7f2e9a12ae7392fa3bdb4f2a0b653e74c75bac781d12588f3e08695661cb36e",
+                "4630fc5303b5c288900a54454f527da41ba2f60b410badb96bcb6681df9ddc8d",
+                "75cd38855497fbbfcb3bd413d82730cdedfc64f16a955da7e4499cbec8a3d3dd",
+            )
+        )
+    ),
+    Source(
+        _M4, "oof_panda.csv", "adf6c9c28efb63f0c5daefa590da1e959d13d25575c0f4eac0b90e38c55d0354"
+    ),
+    Source(
+        _M4,
+        "model4_results.json",
+        "7876d5888efec9c1ee15881a35233d443deadfcac24a0527046dd394952aee0e",
+    ),
+    Source(
+        _M4,
+        "model4_experiments.csv",
+        "da2f698e8539ffd41e3cff25cddb8ca6b1802d949531c2860bd2ec7e3bfe3382",
+    ),
 )
 
 #: SHA-256 of every installed file. Filled in from a first install and checked on
@@ -167,6 +195,12 @@ INSTALLED: dict[str, str] = {
     "ann.keras": "989ccee2330439a0bb9afa97ecd713bb6d38f67c64238d33dc943b1e46c89550",
     "ann_preprocessing.json": "e2cc98e6c38292a175c5101e3eca9e3641ecf42fe0c5614f72c2de1d34c0666c",
     "xgb_fusion.json": "64a422db8391114d620191d42327792d7ad5f3ef02973ec18c1f73c5a6d7d068",
+    # Copied as they are, so the same sums as the sources.
+    "mil_fold0.keras": "9e2fd46154581b25e45dd60075e7a83a77112d0ece499aa91c433679e6381656",
+    "mil_fold1.keras": "8b485fca68ebee0e1a76d78860a4910ead8d6ed9806e66ff71b25c2c28be1c9c",
+    "mil_fold2.keras": "f7f2e9a12ae7392fa3bdb4f2a0b653e74c75bac781d12588f3e08695661cb36e",
+    "mil_fold3.keras": "4630fc5303b5c288900a54454f527da41ba2f60b410badb96bcb6681df9ddc8d",
+    "mil_fold4.keras": "75cd38855497fbbfcb3bd413d82730cdedfc64f16a955da7e4499cbec8a3d3dd",
 }
 
 #: Version strings: training date and the experiment the owner chose.
@@ -175,6 +209,7 @@ VERSIONS: dict[str, str] = {
     "resnet50_imaging": "picai-2026-11-19-e1",
     "ann_clinical": "picai-2026-11-18-e5",
     "xgboost_fusion": "picai-2026-11-19-e2",
+    "patch_cnn_mil_histopathology": "panda-2026-12-01-e2",
 }
 
 FOLDS = 5
@@ -186,3 +221,4 @@ ANN_PREPROCESSING = "ann_preprocessing.json"
 ANN_NOMRI_MODEL = "ann_nomri.keras"
 ANN_NOMRI_PREPROCESSING = "ann_nomri_preprocessing.json"
 FUSION_MODEL = "xgb_fusion.json"
+MIL_MODELS = tuple(f"mil_fold{f}.keras" for f in range(FOLDS))

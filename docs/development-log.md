@@ -1529,3 +1529,13 @@ The owner finished training four models in Kaggle notebooks on the public PI-CAI
 ## 2026-11-30 (later): Grad-CAM heatmaps for the ResNet-50
 
 `app/research/gradcam.py` follows the Model 2 notebook. The gradient of the slice score with respect to `conv5_block3_out` weights the feature maps, and their positive sum is the heatmap. It is made on the exam's most suspicious slice for each of the five fold models, averaged, scaled so the strongest area is 1, and drawn over the T2W slice as a 384 × 384 PNG. The backend stores it and the app shows it under *Why (explanations)*. Keras on PyTorch gives the gradients; the five models take about 1.5 s on this laptop. If a heatmap cannot be made, the report says so and the analysis still finishes. Tests: a small stand-in network checks the heatmap range and the PNG, and that the provider returns it as an image.
+
+## 2026-12-01: Model 4 (histopathology) installed and evaluated
+
+The owner added Model 4 from Kaggle (`model4_results_20261201_1214.zip`). It is five MIL fold models: an EfficientNet-B0 tile encoder, mean pooling over the 16 tiles of 256 × 256 with the most tissue, and five sigmoid outputs for the ISUP grade group as an ordinal scale. They were trained on the PANDA slides (10,614 biopsies from Radboud and Karolinska); the best experiment was E2, mean pooling. There is no notebook yet.
+
+- **Installed and checked:** the five models are in the catalog with SHA-256 pins (`mil_fold0-4.keras`, 17 MB each). They load in Keras safe mode, and one fold model takes about 3 s per slide on this laptop.
+- **Evaluation** (`patch_cnn_mil_histopathology@panda-2026-12-01-e2.json`), from the owner's out-of-fold predictions. The AUC for ISUP 2 or higher is 0.903 (95% range 0.897–0.908) and the quadratic weighted kappa is 0.802; both must equal the notebook's figures, and do. Exact grade 58.4%, within one grade 88.4%. At the notebook's cut-off: sensitivity 92.0%, specificity 58.2%. By laboratory: Radboud 0.893, Karolinska 0.894, not flagged. The evaluation is stored in the development database (`npm run ai:evaluation`). The kappa equals scikit-learn's on 100 random gradings.
+- **Not connected yet:** slides are not sent to the AI until their label images can be removed (R-1). The slide preparation (tile level, tissue selection, stain normalisation, how the five outputs give the grade) also needs the Model 4 notebook: guessing it would give wrong grades. The report says why under *Not used*.
+
+**Checks:** AI service 138 tests passed, 1 skipped; ruff and mypy strict clean.
