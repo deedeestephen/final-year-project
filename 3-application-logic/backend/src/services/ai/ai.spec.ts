@@ -5,7 +5,7 @@ import {
   MOCK_DISCLAIMER,
 } from './ai-contract';
 import { InProcessJobQueue } from './job-queue';
-import { toAiSymptoms } from './ai.service';
+import { ranWithoutMri, toAiSymptoms } from './ai.service';
 
 const result = (overrides: Record<string, unknown> = {}) => ({
   jobId: randomUUID(),
@@ -150,5 +150,17 @@ describe('symptoms sent to the AI service', () => {
     expect(toAiSymptoms({})).toBeUndefined();
     expect(toAiSymptoms([true])).toBeUndefined();
     expect(toAiSymptoms('nocturia')).toBeUndefined();
+  });
+});
+
+describe('which version of a model ran (accuracy figures in the report)', () => {
+  it('reads the ANN and fusion versions without MRI from their values', () => {
+    expect(ranWithoutMri('ann_clinical', { ann_prob_nomri: 0.4 })).toBe(true);
+    expect(
+      ranWithoutMri('ann_clinical', { ann_prob: 0.7, ann_prob_nomri: 0.4 }),
+    ).toBe(false);
+    expect(ranWithoutMri('xgboost_fusion', { with_mri: 0 })).toBe(true);
+    expect(ranWithoutMri('xgboost_fusion', { with_mri: 1 })).toBe(false);
+    expect(ranWithoutMri('resnet50_imaging', {})).toBe(false);
   });
 });

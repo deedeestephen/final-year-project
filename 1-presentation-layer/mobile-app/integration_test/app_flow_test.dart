@@ -260,7 +260,18 @@ void main() {
       );
       await tester.tap(find.text('Finished').first);
       await waitFor(tester, find.byKey(const Key('ai.report.banner')));
-      expect(find.textContaining('DEVELOPMENT MOCK DATA'), findsWidgets);
+      // The AI service runs the labelled development mocks, or the owner's
+      // trained models once they are installed (ADR-015). Each report says
+      // which, and only a trained model has accuracy figures.
+      final isMock = find
+          .textContaining('DEVELOPMENT MOCK DATA')
+          .evaluate()
+          .isNotEmpty;
+      final isResearch = find
+          .byKey(const Key('ai.report.trainingNote'))
+          .evaluate()
+          .isNotEmpty;
+      expect(isMock != isResearch, isTrue);
       await tester.pump(const Duration(seconds: 3)); // screenshot: report
       final evaluation = find.byKey(const Key('ai.report.evaluation'));
       await tester.scrollUntilVisible(
@@ -268,10 +279,14 @@ void main() {
         300,
         scrollable: find.byType(Scrollable).last,
       );
-      expect(
-        find.text('Accuracy figures: Evaluation data not yet available.'),
-        findsOneWidget,
-      );
+      if (isMock) {
+        expect(
+          find.text('Accuracy figures: Evaluation data not yet available.'),
+          findsOneWidget,
+        );
+      } else {
+        expect(find.textContaining('AUC '), findsWidgets);
+      }
       await tester.pump(const Duration(seconds: 3)); // screenshot: explanations
 
       // Leave the device clean.

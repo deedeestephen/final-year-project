@@ -1593,3 +1593,21 @@ The owner downloaded the two missing Model 3 files from Kaggle (`ann_nomri_final
 - **API list for Insomnia and Postman:** `2-api-gateway/api-endpoints.txt`, written by `npm run openapi:export` from the same running app as `openapi.json` (`src/gateway/api-list.ts`), and checked with it by `openapi:check`. It covers the 75 backend requests (who may call each one, from the route rules; path and query values; example JSON bodies; form-data fields; success codes), signing in with the demo accounts, the AI service's four requests, and the outside services the project calls.
 
 **Checks:** AI service 147 tests passed, 1 skipped (4 new: no cut-off for a squeezed file, a file without early stopping, the no-MRI ANN on the owner's exams, the bands and flag from the owner's table); ruff, format and mypy clean. Backend: `api-list.spec.ts` (5), openapi check.
+
+## 2026-12-01 (night): the whole system checked with demo data
+
+The owner asked for a check of the databases, the phone app on the emulator, the AI models and the system as a whole, with synthetic data.
+
+- **Databases:** PostgreSQL 18 and MongoDB both answer (0.25 s and 4 ms), the schema is current (9 migrations), and the demo accounts, 29 synthetic patients and earlier AI jobs are there.
+- **Through the backend API** (38 checks, a throwaway clinician and pathologist, three synthetic patients): consent is enforced (409 before it), impossible values are refused, and a volume without its sequence is refused (422). Clinical values with PI-RADS, clinical values without it, and a synthetic MRI exam with an H&E slide all ran: the last used all five models in 166 s; clinical-only answers take about 3 s. The chat assistant quotes its sources and sends an emergency to urgent care.
+- **Phone app:** `flutter analyze` clean; the on-device test passed all four flows on the S9+ emulator (clinician, patient, administrator, pathologist). Screenshots were checked by eye.
+
+**Fixed:**
+- The report's headline gave Model 5's squeezed score as "Probability 55%", while its own note says it is not a percentage; the FHIR export sent it as one too. While `FUSION_CUTOFFS_FIT` is false, the fusion gives no probability: the headline says *Not produced* and the score is in the note ("Combined score 0.50").
+- The report's accuracy figures for a result **without MRI** showed the with-MRI figures (fusion AUC 0.87 instead of 0.74). The report now uses the evaluation's `withoutMri` figures when that version ran (`ranWithoutMri`).
+- The model list kept the development mocks ACTIVE next to the trained models. Only the version the AI service runs now is ACTIVE; the others go back to REGISTERED.
+- The on-device test expected the mock banner, so it failed once the trained models were installed. It now accepts either, and checks accuracy figures only for a trained model.
+
+**Noticed:** with the emulator, Android Studio, Gradle and the AI models all in memory, the emulator closed once during a test run, and one backend start failed inside dev-up's 80-second wait. Both worked when started again. The dev database holds about 45 throwaway `e2e-…` accounts from test runs; they are synthetic and harmless.
+
+**Checks:** AI service 147 passed, 1 skipped (ruff, format, mypy clean); backend AI unit tests 16 and AI database tests 16 (new: registry status, accuracy without MRI), eslint and tsc clean; on-device test 4 passed.

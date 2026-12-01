@@ -435,7 +435,10 @@ export class AiService implements OnModuleInit, OnModuleDestroy {
     return toJobView(job, {
       ...this.toReportView(stored),
       inputNotes: toStringList(job.inputNotes),
-      evaluations: await this.evaluationSummaries(stored.modelVersions),
+      evaluations: await this.evaluationSummaries(
+        stored.modelVersions,
+        stored.outputs.moduleResults ?? [],
+      ),
     });
   }
 
@@ -454,6 +457,17 @@ export class AiService implements OnModuleInit, OnModuleDestroy {
           },
           // Evaluation is never copied from the service; only stored runs count.
           update: { status: 'ACTIVE' },
+        });
+        // Only the version the service runs now is active. Another version of
+        // the same model (the development mock once the trained model is
+        // installed, or the other way round) goes back to registered.
+        await this.prisma.aiModel.updateMany({
+          where: {
+            name: m.name,
+            version: { not: m.version },
+            status: 'ACTIVE',
+          },
+          data: { status: 'REGISTERED' },
         });
       }
     } catch (err) {
@@ -786,9 +800,15 @@ export class AiService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
-  /** The stored evaluations of the model versions a report used, in the same order. */
+  /**
+   * The stored evaluations of the model versions a report used, in the same
+   * order. When a module ran its version without MRI, its figures are that
+   * version's (e.g. fusion AUC 0.74 instead of 0.87), so the report never shows
+   * the accuracy of a model that did not run.
+   */
   private async evaluationSummaries(
     modelVersions: Record<string, string>,
+    moduleResults: { module: string; values?: Record<string, number> }[],
   ): Promise<EvaluationSummaryView[]> {
     const pairs = Object.entries(modelVersions);
     if (pairs.length === 0) return [];
@@ -801,12 +821,17 @@ export class AiService implements OnModuleInit, OnModuleDestroy {
       const parsed = evaluationFileSchema.safeParse(row?.evaluation);
       if (!row || !parsed.success) continue;
       const e = parsed.data;
+      const values = moduleResults.find((m) => m.module === name)?.values;
+      const noMri = e.withoutMri && values && ranWithoutMri(name, values);
+      const figures = noMri ? e.withoutMri! : e.overall;
       summaries.push({
         module: name,
         version,
-        auc: e.overall.auc,
-        auc95ci: e.overall.auc95ci ?? null,
-        testSet: e.testSet.name,
+        auc: figures.auc,
+        auc95ci: figures.auc95ci ?? null,
+        testSet: noMri
+          ? `${e.testSet.name}, version without MRI`
+          : e.testSet.name,
         cases: e.testSet.cases,
         fairnessFlagged: fairnessFrom(row.evaluation)?.flagged ?? false,
       });
@@ -871,4 +896,18 @@ export class AiService implements OnModuleInit, OnModuleDestroy {
       message: 'Analysis not found',
     });
   }
+}
+
+/**
+ * Whether a module ran its version without MRI, read from the values the AI
+ * service returned: the clinical ANN gives `ann_prob` only when it had a
+ * PI-RADS score, and the fusion says `with_mri`.
+ */
+export function ranWithoutMri(
+  module: string,
+  values: Record<string, number>,
+): boolean {
+  if (module === 'ann_clinical') return !('ann_prob' in values);
+  if (module === 'xgboost_fusion') return values.with_mri === 0;
+  return false;
 }

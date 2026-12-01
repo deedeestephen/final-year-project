@@ -384,12 +384,16 @@ class ResearchXgboostFusion:
         else:
             low, high = catalog.FUSION_TRAINING_BANDS["with_mri" if with_mri else "without_mri"]
             notes.append(
-                f"{'With' if with_mri else 'Without'} MRI. The installed fusion file stopped "
-                f"training early, so its scores are squeezed: the 1,500 training exams scored "
-                f"between {low:.2f} and {high:.2f}. Compare patients by this score; do not read "
-                "it as a percentage risk. The cut-off that caught 92% of cancers in "
-                "cross-validation does not fit this file, so none is applied."
+                f"{'With' if with_mri else 'Without'} MRI. Combined score {probability:.2f}. "
+                f"The installed fusion file stopped training early, so its scores are "
+                f"squeezed: the 1,500 training exams scored between {low:.2f} and {high:.2f}. "
+                "Compare patients by this score; do not read it as a percentage risk. The "
+                "cut-off that caught 92% of cancers in cross-validation does not fit this "
+                "file, so none is applied."
             )
+            # Not a probability, so it is not given as one: the report's headline and the
+            # FHIR export would otherwise show it as a percentage risk.
+            return ModuleOutput(probability=None, values=values, notes=tuple(notes))
         return ModuleOutput(probability=round(probability, 4), values=values, notes=tuple(notes))
 
     def explain(self, context: InferenceContext) -> Explanation:
