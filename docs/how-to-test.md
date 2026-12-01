@@ -356,7 +356,7 @@ Then, on the phone as the clinician:
 
 ### Phase 11: the AI helper (practice models only)
 
-The AI service now runs in its own window, *PCa mHealth AI service (mock models)*, started by `dev-up.ps1`. It uses **practice ("mock") models**: their numbers are made up on purpose and every answer says **"DEVELOPMENT MOCK DATA — NOT A CLINICAL RESULT."** The phone screens are in Phase 9 above; the steps below use the server's web page.
+The AI service now runs in its own window, *PCa mHealth AI service*, started by `dev-up.ps1`. Until your trained models are installed (ADR-015; then `/v1/health` says `"mode": "research-model"`), it uses **practice ("mock") models**: their numbers are made up on purpose and every answer says **"DEVELOPMENT MOCK DATA — NOT A CLINICAL RESULT."** The phone screens are in Phase 9 above; the steps below use the server's web page.
 
 1. Open **http://localhost:3000/api/docs**, sign in as the clinician (**POST /api/v1/auth/login**), and click **Authorize** with the `accessToken`.
 2. Pick a patient id from **GET /api/v1/patients**.

@@ -61,7 +61,7 @@ The service reproduces the saved model exactly; a test checks it against `XGBCla
 | Final model's scores on the 1,500 exams | 0.016 to 0.927 | 0.087 to 0.805 |
 | At the notebook's cut-off (exams the model was trained on) | sensitivity 0.955, specificity 0.666 | sensitivity 0.934, specificity 0.353 |
 
-The owner runs one extra cell at the end of `model5_xgboost_kaggle.ipynb` (section 6). The new file replaces `xgb_fusion.json` with a new version string. The cut-offs then apply again.
+Version 2 of `model5_xgboost_kaggle.ipynb` makes this change and also turns the score into a calibrated chance with an explanation (section 6). Its results replace `xgb_fusion.json` with a new version string. The cut-offs then apply again.
 
 ### Models 1 and 2: MRI
 
@@ -88,45 +88,38 @@ In request A the fusion received all nine of its inputs: age, PSA, PSA density, 
 - **Model 4 on real slides**: needs one or two public PANDA slides.
 - **Any model on Zambian data**: needs an external validation, ethics approval and a data-protection review before any real patient.
 
-## 6. The Model 5 fix: cell for the notebook
+## 6. The Model 5 fix: version 2 of the notebook
 
-Run the whole `model5_xgboost_kaggle.ipynb` on Kaggle (*Run All*), then add this cell at the end and run it. Download both files into `Downloads\AI Models`.
+Version 2 of `model5_xgboost_kaggle.ipynb` is kept with the owner's other notebooks in `Downloads\AI Models` (not in git). Every cell is the same as version 1 except these three:
 
-```python
-# Re-save the final fusion model with the number of trees cross-validation used.
-# Cell 25 trained it with early stopping on a 15% hold-out, which stopped at 18 trees;
-# the 5 cross-validation folds used about 183. With 18 trees every score is squeezed
-# into 0.32-0.63, so the 92% cut-offs (0.29 and 0.33) fall below every patient.
-import os, json
-import pandas as pd, xgboost as xgb
-from IPython.display import FileLink, display
+1. **Cell 26, the final model (changed):** trained on all 1,500 exams for the folds' average number of trees (183), with no early stopping.
+2. **Cell 26b, chance of cancer (new):** Platt scaling turns the score into a calibrated chance: `chance = 1 / (1 + exp(-(a × logit(score) + b)))`. `a` and `b` are fitted on the 5-fold scores, separately with and without MRI, and saved in `fusion_calibration.json`. The mapping keeps the order of patients, so every AUC is unchanged. The model needs it because training counted each cancer about 2.5 times (class weighting), which pushed every score up.
+3. **Cell 26c, why this chance (new):** TreeSHAP splits an exam's score into the average exam plus one push per input. Platt scaling is a straight line on the log-odds scale, so each push is multiplied by `a` and the pushes still add up to the chance exactly. Missing MRI inputs are shown as one push. Six worked examples are saved in `fusion_examples.json`, so the service's explanations can be checked against the notebook.
 
-for name in ["F", "BEST", "FEATURES", "RESULTS", "blank_mri", "SEED", "WORK"]:
-    assert name in globals(), f"Run the whole notebook first: '{name}' is missing"
+The new version was run here from start to finish as Kaggle would run it, with the owner's inputs and checkpoints. The six experiments reloaded unchanged (AUC 0.866 and 0.738):
 
-row = next(r for r in RESULTS if r["experiment"] == BEST["name"])
-n_trees = int(row["trees_used"])          # mean of the 5 folds' best tree counts
-tr = pd.concat([F, blank_mri(F)], ignore_index=True) if BEST["modality_dropout"] else F
-params = {k: v for k, v in BEST.items() if k not in ("name", "modality_dropout")}
-final = xgb.XGBClassifier(**params, n_estimators=n_trees,
-                          scale_pos_weight=(tr.y == 0).sum() / max((tr.y == 1).sum(), 1),
-                          tree_method="hist", random_state=SEED)
-final.fit(tr[FEATURES], tr.y, verbose=False)      # no early stopping: all n_trees are kept
-final.save_model(f"{WORK}/xgb_fusion_fixed.json")
+| | With MRI | Without MRI |
+|---|---|---|
+| Trees in the final model | 183 | 183 |
+| Final model's scores on the 1,500 exams | 0.016 to 0.927 | 0.087 to 0.805 |
+| Average predicted vs real cancer rate (28.3%): score, before | 40.8% | 47.0% |
+| The same, chance after calibration (each fold calibrated on the other 4) | 28.3% | 28.3% |
+| Brier score, before → after (lower is better) | 0.151 → 0.131 | 0.210 → 0.174 |
+| Calibration error (ECE), before → after | 0.125 → 0.019 | 0.187 → 0.016 |
+| The 92% cut-off as a chance | 13.0% | 13.7% |
 
-p_full = final.predict_proba(F[FEATURES])[:, 1]
-p_nomri = final.predict_proba(blank_mri(F)[FEATURES])[:, 1]
-info = {"best_experiment": BEST["name"], "trees": n_trees, "trained_on": len(F),
-        "xgboost": xgb.__version__,
-        "scores_with_mri": [round(float(p_full.min()), 3), round(float(p_full.max()), 3)],
-        "scores_without_mri": [round(float(p_nomri.min()), 3), round(float(p_nomri.max()), 3)]}
-json.dump(info, open(f"{WORK}/xgb_fusion_fixed_info.json", "w"), indent=2)
-print(info)   # expect about 183 trees and scores from about 0.02 to 0.93 with MRI
+An explanation reads like this (exam 1000489, with MRI): *chance of significant cancer 89%; the average exam in the training data 30%; the clinical model with PI-RADS raised it most (on its own 30% → 49%), then PSA density (30% → 46%) and the MRI image model (30% → 46%).* These examples are exams the final model was trained on, so they show how an explanation reads, not how accurate it is.
 
-os.chdir(WORK)
-display(FileLink("xgb_fusion_fixed.json"))
-display(FileLink("xgb_fusion_fixed_info.json"))
-```
+The chance is the chance **in PI-CAI**, where 28% of the exams had significant cancer (ISUP grade group 2 or higher). In a population where that cancer is more or less common, the same inputs mean a different chance, so the percentage must be checked on local patients before it is used for care.
+
+**On Kaggle:**
+
+1. Open the Model 5 notebook, then **File > Import Notebook** and choose `Downloads\AI Models\model5_xgboost_kaggle.ipynb`. The attached inputs stay; if they are gone, attach model1_unet, model2_resnet50 and model3_ann again.
+2. In **Settings**, keep **Environment: Pin to original environment**, Accelerator **None** and Internet **On**. Cell 1 must say `QUICK_RUN = False`.
+3. **Run All**. Check that Cell 10 says *fold mismatches 0* and Cell 26 says *183 trees (no early stopping)*.
+4. In the last cell, click `model5_results_<date>.zip` and save it into `Downloads\AI Models`. Then **Save Version**.
+
+When the zip is there, the AI service installs it under a new version. It shows Model 5's result as a calibrated percentage, compares it with the 92% cut-off as a chance, and explains it in words. A test checks it against the six worked examples.
 
 ## 7. How to repeat these checks
 

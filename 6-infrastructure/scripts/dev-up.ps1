@@ -3,7 +3,8 @@
 #   2. Docker Desktop (if it is not running yet) with Redis, MinIO and Qdrant
 #   3. the backend API on http://localhost:3000 (in its own window)
 #   4. the admin website on http://localhost:5173 (in its own window)
-#   5. the AI service (development mock models) on http://127.0.0.1:8000 (in its own window)
+#   5. the AI service on http://127.0.0.1:8000 (in its own window): the owner's trained models
+#      when they are installed (ADR-015), otherwise the labelled development mocks
 #
 # Usage (from the project folder, in PowerShell):
 #   powershell -ExecutionPolicy Bypass -File 6-infrastructure\scripts\dev-up.ps1
@@ -151,7 +152,7 @@ if (-not (Test-Path $aiPython)) {
     # The service reads AI_SERVICE_TOKEN from .env itself, so no secret is on a command line.
     Start-Process powershell -WorkingDirectory $aiServices -ArgumentList @(
       '-NoExit', '-Command',
-      "`$Host.UI.RawUI.WindowTitle = 'PCa mHealth AI service (mock models) - close this window to stop'; .venv\Scripts\python -m uvicorn app.main:app --host 127.0.0.1 --port 8000"
+      "`$Host.UI.RawUI.WindowTitle = 'PCa mHealth AI service - close this window to stop'; .venv\Scripts\python -m uvicorn app.main:app --host 127.0.0.1 --port 8000"
     )
   }
   # The chat's meaning search (ADR-013) needs the MedCPT models; without them it uses keywords only.
@@ -166,5 +167,5 @@ Write-Host 'READY!' -ForegroundColor Green
 Write-Host '  Backend health:  http://localhost:3000/api/v1/health'
 Write-Host '  API explorer:    http://localhost:3000/api/docs'
 Write-Host '  Admin website:   http://localhost:5173  (open it in Chrome or Edge on this PC)'
-Write-Host '  AI service:      http://127.0.0.1:8000/v1/health  (development mock models only)'
+Write-Host '  AI service:      http://127.0.0.1:8000/v1/health  ("mode": research-model = your trained models, mock = practice models)'
 Write-Host '  Next: open the "1-presentation-layer\mobile-app" folder in Android Studio, pick the Galaxy S9+ emulator, press Run.'
