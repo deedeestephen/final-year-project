@@ -7,10 +7,12 @@ import request from 'supertest';
 import { createMongoClient } from '../../src/persistence/mongo/client';
 import {
   SYNTHETIC_DICOM_IDENTIFIERS,
+  SYNTHETIC_SLIDE_IDENTIFIERS,
   SYNTHETIC_VOLUME_IDENTIFIERS,
   makeNotAnImage,
   makeSyntheticDicom,
   makeSyntheticMha,
+  makeSyntheticSlide,
   makeSyntheticTiff,
 } from '../fixtures/synthetic-files';
 import {
@@ -44,6 +46,8 @@ interface SpecimenBody {
   gleasonPrimary: number | null;
   isupGradeGroup: number | null;
   reviewedAt: string | null;
+  aiReady: boolean;
+  aiExcludedReason: string | null;
 }
 
 const nrc = () =>
@@ -435,6 +439,49 @@ describe('imaging and histopathology files (real database)', () => {
       await uploadSlide(pathologist, makeSyntheticTiff(), {
         biopsyDate: '2999-01-01',
       }).expect(400);
+    });
+
+    it('keeps a copy of each slide for the AI with the label picture blanked (ADR-015)', async () => {
+      const file = makeSyntheticSlide();
+      const res = await uploadSlide(pathologist, file, {
+        format: 'TIFF',
+      }).expect(201);
+      const specimen = res.body as SpecimenBody;
+      expect(specimen).toMatchObject({ aiReady: true, aiExcludedReason: null });
+
+      const row = await prisma.histopathologySpecimen.findUniqueOrThrow({
+        where: { id: specimen.id },
+      });
+      expect(row.deidStorageKey).toMatch(/^slides-deid\/.*\.tif$/);
+      const root = process.env.LOCAL_STORAGE_ROOT!;
+      const original = readFileSync(path.join(root, row.storageKey));
+      const copy = readFileSync(path.join(root, row.deidStorageKey!));
+      expect(original.equals(file)).toBe(true);
+      expect(copy.length).toBe(file.length);
+      for (const value of Object.values(SYNTHETIC_SLIDE_IDENTIFIERS)) {
+        expect(original.toString('latin1')).toContain(value);
+        expect(copy.toString('latin1')).not.toContain(value);
+      }
+      // The scan's own pixels are untouched.
+      expect(copy.includes(Buffer.alloc(256, 128))).toBe(true);
+      const audit = await prisma.auditLog.findFirstOrThrow({
+        where: { entityId: specimen.id, action: 'histopathology.uploaded' },
+      });
+      expect(
+        (audit.details as { deidentified: string[] }).deidentified,
+      ).toEqual(expect.arrayContaining(['Artist', 'Label or macro picture']));
+      expect(JSON.stringify(audit.details)).not.toContain('SYNTHETIC');
+    });
+
+    it('keeps a damaged slide for clinicians but not for the AI, and says why', async () => {
+      const file = makeSyntheticSlide();
+      file.writeUInt32LE(file.length + 1000, 4); // the first IFD is past the end
+      const res = await uploadSlide(pathologist, file).expect(201);
+      expect(res.body as SpecimenBody).toMatchObject({
+        aiReady: false,
+        aiExcludedReason:
+          'Not sent to the AI: the slide file is damaged or incomplete.',
+      });
     });
 
     it('queues unreviewed slides and computes the ISUP grade group on review', async () => {

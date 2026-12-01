@@ -349,6 +349,8 @@ Then, on the phone as the clinician:
   → It takes about a minute. The report shows the prostate outline's size and the lesion values, the ResNet-50 score, and the combined result *with MRI*.
 - [ ] **A volume without its sequence.** Pick a `.mha` file and leave the sequence as *Not a volume file*. Tap **Save and upload**.
   → *"Choose which sequence this volume is."* Nothing is queued.
+- [ ] **A biopsy slide (Model 4).** As the pathologist, add a public PANDA slide (`.tiff`, stain *H&E*) to the same patient; keep it out of git and delete it afterwards. Then, as the clinician, request an analysis.
+  → The slide's card does **not** say *Not sent to the AI* (its label pictures were blanked in the AI copy). The report shows *Histopathology (Patch-CNN + MIL)* with an ISUP grade group, a note on the slide (grade, chance of grade group 2 or higher, tissue tiles) and the 92% cut-off. A slide stained with something else gets a note that Model 4 learned only from H&E.
 
 ### Phase 11: the AI helper (practice models only)
 

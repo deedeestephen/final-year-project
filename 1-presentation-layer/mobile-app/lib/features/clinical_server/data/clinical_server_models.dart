@@ -84,6 +84,8 @@ class Specimen {
     this.gleasonSecondary,
     this.isupGradeGroup,
     this.reviewedAt,
+    this.aiReady = true,
+    this.aiExcludedReason,
   });
 
   factory Specimen.fromJson(Map<String, dynamic> j) => Specimen(
@@ -97,6 +99,8 @@ class Specimen {
     isupGradeGroup: j['isupGradeGroup'] as int?,
     reviewedAt: _date(j['reviewedAt']),
     createdAt: DateTime.parse(j['createdAt'] as String),
+    aiReady: j['aiReady'] as bool? ?? true,
+    aiExcludedReason: j['aiExcludedReason'] as String?,
   );
 
   final String id;
@@ -108,6 +112,11 @@ class Specimen {
   final int? gleasonSecondary;
   final int? isupGradeGroup;
   final DateTime? reviewedAt;
+
+  /// False when no copy with the label pictures blanked could be made: Model 4
+  /// never gets the slide (ADR-015).
+  final bool aiReady;
+  final String? aiExcludedReason;
   final DateTime createdAt;
 
   bool get isReviewed => reviewedAt != null;

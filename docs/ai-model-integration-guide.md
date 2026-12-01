@@ -76,7 +76,7 @@ The disclaimer changes automatically: a result made only by research models carr
 ## 4a. Files the models receive (Phase 15)
 
 - **Scans:** the AI receives only **de-identified copies** of scans. They are the same DICOM files with identifying header values blanked, dates reduced to the year and UIDs replaced; the pixels are unchanged. Models must not rely on patient names, IDs or full dates in the header.
-- **Slides:** slides are **not sent** to the AI yet. Whole-slide images can contain a photo of the slide label, and slide de-identification is not built. Before the Patch-CNN + MIL model is switched on, build slide de-identification: remove the label and macro images, and scrub TIFF text tags such as ImageDescription (see [security-review.md](security-review.md) R-1). Then include slides in `AiService.request` again.
+- **Slides:** only a de-identified copy is sent (ADR-015, [security-review.md](security-review.md) R-1). At upload, `deidentify-slides.ts` blanks the label and macro pictures and keeps only the tags needed to decode the picture; an Aperio description keeps only its first word and numeric scan values (AppMag, MPP). A slide whose structure cannot be read is kept for clinicians but not sent, and the reason is shown. `AiService.request` sends the 2 newest de-identified slides; when the job runs they go as multipart parts streamed from disk (a slide can be 2 GB).
 
 ## 5. Before switching off a mock (checklist)
 - [ ] Evaluated on a held-out test set; `evaluation.json` stored.

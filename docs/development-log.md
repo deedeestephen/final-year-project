@@ -1557,3 +1557,28 @@ Its decoding: the ISUP grade group is the number of outputs above 0.5, and the s
 - Dependencies (research extra): tifffile, imagecodecs, Pillow; pip-audit clean.
 
 **Checks:** AI gate 143 tests passed, 1 skipped, coverage 91.6%. Synthetic pyramidal TIFFs test the level, the tiling order, the refusals, the averaging and decoding, the highest-grade rule and the multipart path. Still to do: the backend must remove slide label images before sending slides (R-1), and the check on real PANDA slides.
+
+## 2026-12-01 (later): Slides de-identified and sent to Model 4
+
+The backend now makes an AI copy of every slide at upload (`services/imaging/deidentify-slides.ts`), so slides can go to Model 4 (security-review R-1).
+
+- **What is removed:** the copy is changed in place, at the same length, in a temporary file, so a 2 GB slide is never held in memory.
+  - The label and macro pictures are set to zero. In Aperio files these are the pictures whose description names them, plus any untiled picture after the thumbnail (as OpenSlide reads them). In NDPI files it is the macro (SourceLens -1). In other TIFFs it is a picture named label, macro, barcode or overview, or an untiled picture after the first.
+  - Every tag not needed to decode the picture is removed and its value zeroed. This includes DateTime, Artist and Software; EXIF, GPS and XMP blocks; and the NDPI slide label, serial number and comments.
+  - An Aperio description keeps only its first word (which readers use to find the pyramid) and numeric scan values such as AppMag and MPP.
+- **Not sent, with the reason shown:** a slide whose structure cannot be read, or one over 2 GB. The slide stays available to clinicians, and the app shows *Not sent to the AI* on its card. Slides uploaded earlier have no copy and say so.
+- **Analysis:** the 2 newest de-identified slides are sent. A note says when older slides were left out, and when a slide sent is not marked as H&E (Model 4 learned only from H&E). When the job runs, every file (MRI volumes and slides) is copied to a temporary folder and streamed to the AI service with `openAsBlob`, instead of being read into memory. `AI_TIMEOUT_MS` is now 300,000 by default (maximum 900,000).
+- **Database:** `histopathology_specimens.deid_storage_key` and `ai_excluded_reason` (migration `20261201120000_slide_deidentified_copies`, additive).
+- **Checked with tifffile:** slides written the way scanners write them (an Aperio SVS with thumbnail, label and macro; a PANDA-like pyramid; a big-endian BigTIFF with SubIFD levels and an overview picture) were cleaned by the backend and read back by the AI service. The level-1 picture Model 4 uses is byte-identical, the label pictures are all zeros, none of the planted names, dates or barcodes remains, and tifffile still recognises the Aperio pyramid.
+
+- **Also fixed:**
+  - `npm audit` found a new critical advisory for `cross-spawn` (command injection on Windows, GHSA-ghv9-86vm-4v8m). `npm audit fix` moved it from 7.0.6 to 7.1.2, from the same maintainer with the same dependencies. It also gave small updates to development tools only: typescript-eslint 8.74, babel-plugin-istanbul and handlebars.
+  - The workflow tests now start the AI service with `AI_MODELS=mock`. On a PC with the trained models installed, the AI service ran them, and they rightly refused the synthetic files. The tests check the pipeline, not the models.
+  - The tests also poll a job twice a second instead of five times, so a slow analysis cannot use up the rate limit.
+
+**Checks:** all gates passed:
+- backend: 343 unit tests (5 new for slides, built byte by byte: Aperio, NDPI, big-endian BigTIFF with EXIF and XMP, broken files), 20 end-to-end tests, OpenAPI regenerated, npm audit clean;
+- database: 611 tests, 95.4% line coverage. They include the copy made at upload, a damaged slide, and the two newest slides sent with no identifier in the files.
+- workflows: 14 tests, including a labelled slide through the real AI service;
+- app: 310 tests, coverage 91.7%;
+- docs: the manual's code pictures, PDF and web page were rebuilt, and the database diagrams redrawn.

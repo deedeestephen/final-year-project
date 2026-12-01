@@ -51,8 +51,14 @@ test demonstrates it (tracked in [requirements-traceability.md](requirements-tra
 - **De-identified copies for the AI (Phase 15):** the original upload is kept for clinicians; the AI only receives a
   copy. DICOM identifying values are overwritten in place at the same length (PS3.15 Annex E attributes relevant here;
   dates keep the year; UIDs get keyed replacements; private attributes blanked; pixels untouched); JPEG/PNG metadata is
-  removed. Scans flagged "burned-in annotation", and all slides (label images, R-1), are not sent to the AI, and the
-  clinician sees why. See [security-review.md](security-review.md).
+  removed. Scans flagged "burned-in annotation" are not sent to the AI, and the clinician sees why. See
+  [security-review.md](security-review.md).
+- **Slides (ADR-015):** the AI copy of a slide (TIFF, BigTIFF, Aperio SVS, Hamamatsu NDPI) is changed in place at the
+  same length: the label and macro pictures (the photo of the paper label) are set to zero; every tag not needed to
+  decode the picture is removed and its value zeroed, including EXIF, GPS, XMP and vendor tags such as the NDPI slide
+  label and comments; an Aperio description keeps only its first word and numeric scan values. A slide whose structure
+  cannot be read is not sent, with the reason shown. A label photographed inside the scan area itself is not removed
+  (R-1).
 - **MRI volumes (ADR-015):** `.mha`, `.nii` and `.nii.gz` are recognised by their bytes and accepted only for MRI with
   a sequence. The AI copy keeps only the image and its grid: every MetaImage header line except the grid keys is
   dropped, NIfTI free-text fields are cleared and header extensions removed. A `.mha` header that points at another
@@ -166,7 +172,7 @@ test demonstrates it (tracked in [requirements-traceability.md](requirements-tra
 | **Separation of duties (Ph.15):** administration-only permissions cannot be given to clinical or patient roles; clinical-data permissions cannot be given to the administrator role; nobody can add a role to their own account | `AdminService.setRolePermissions`, `UsersService.update` | Verified (`admin.int-spec.ts`) |
 | **Access matrix (Ph.15):** every route and its rule, generated from the code; the gate fails on an unlisted public or permission-free route, an administration route open to others, clinical data open to administrators or patients, or a patient route that is not their own | `src/gateway/access/access-matrix.ts`, [access-matrix.md](access-matrix.md) | Verified (gate) |
 | **Audit-log viewer (Ph.15):** administrators read the log with filters and check the hash chain from the admin website; reading and checking are themselves audited; a tampered entry is detected | `services/audit/audit-log.*`, admin website Audit log page | Verified (`audit-log.int-spec.ts`, `AuditLogPage.test.tsx`) |
-| **De-identified AI inputs (Ph.15):** only de-identified copies of scans reach the AI; slides are held back until slide de-identification exists | `services/imaging/deidentify-files.ts`, `AiService.request` | Verified (unit, `imaging.int-spec.ts`, `ai.int-spec.ts`) |
+| **De-identified AI inputs (Ph.15, ADR-015):** only de-identified copies of scans, MRI volumes and slides reach the AI; slide label pictures are blanked and text tags removed | `services/imaging/deidentify-files.ts`, `deidentify-volumes.ts`, `deidentify-slides.ts`, `AiService.request` | Verified (unit, `imaging.int-spec.ts`, `ai.int-spec.ts`) |
 | **Dependency audits (Ph.15):** npm (including development tools), pip-audit, and OSV for the Dart/Flutter packages | `quality-gate.sh`, `6-infrastructure/scripts/pub-audit.py` | Verified: 0 known vulnerabilities (2026-09-28) |
 | Linking a patient account needs an exact NRC match; the admin sees only record number and facility (data minimisation); linking notifies the patient; unlinking ends their sessions; all audited. Clinicians linking from the patient record (`PATCH /patients/:id`) have the same safeguards since the review of 2 October 2026: an account registered with an NRC only links to the record with that NRC, a linked record is never taken over, and the patient is notified and the link audited. Passport holders are linked by their clinic, which checks the passport in person | `AdminService.link/unlink`, `PatientsService.checkAccountLink` | Verified (`patients.int-spec.ts`) |
 | Admin password reset issues a one-time password, forces a change and ends all sessions; admins cannot reset their own this way | `UsersService.resetPassword` | Verified |

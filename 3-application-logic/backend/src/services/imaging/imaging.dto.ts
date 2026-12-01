@@ -122,6 +122,17 @@ export class SpecimenView {
   @ApiPropertyOptional({ nullable: true, type: String })
   reviewedAt!: string | null;
   @ApiProperty({ format: 'uuid' }) uploadedById!: string;
+  @ApiProperty({
+    description:
+      'True when a de-identified copy exists (label pictures blanked), so Model 4 can grade the slide',
+  })
+  aiReady!: boolean;
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    description: 'Why the slide is not sent to the AI, in plain words',
+  })
+  aiExcludedReason!: string | null;
   @ApiProperty() createdAt!: string;
 }
 

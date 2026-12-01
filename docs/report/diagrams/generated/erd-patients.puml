@@ -115,6 +115,8 @@ entity "histopathology_specimens" as histopathology_specimens #fdf2f8 {
     reviewed_at : timestamptz
   * uploaded_by_id : uuid
     client_uuid : uuid <<UQ>>
+    deid_storage_key : text <<UQ>>
+    ai_excluded_reason : text
   * created_at : timestamptz
   * updated_at : timestamptz
 }

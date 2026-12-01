@@ -486,7 +486,7 @@ A separate Python program (FastAPI) in `4-ai-intelligence-layer/ai-services`. On
 | Use the mocks on purpose | `AI_MODELS=mock` in `.env` (`research` refuses to start without the models) |
 | Accuracy figures | `python -m app.research.evaluation` writes them from your notebooks' stored results into `4-ai-intelligence-layer/model-registry/evaluations`; then `npm run ai:evaluation` in the backend stores them per model version (audited). The report shows them. |
 
-An MRI exam is three volume files (T2W, ADC, high b-value DWI). The first analysis after a start loads the networks (about 23 s on this laptop); an exam then takes about 41 s, so `AI_TIMEOUT_MS` is 180,000. One analysis runs at a time.
+An MRI exam is three volume files (T2W, ADC, high b-value DWI). The first analysis after a start loads the networks (about 23 s on this laptop); an exam then takes about 41 s, and each slide about 43 s (at most 2 per analysis), so `AI_TIMEOUT_MS` is 300,000. One analysis runs at a time. Slides are sent only as copies with their label pictures blanked; a slide that could not be cleaned says *Not sent to the AI* with the reason.
 
 **Commands** (in `4-ai-intelligence-layer\ai-services`):
 

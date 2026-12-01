@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { openAsBlob } from 'node:fs';
 import { APP_CONFIG, type AppConfig } from '../../config/app-config';
 import {
   chatAnswerResultSchema,
@@ -20,6 +21,12 @@ export type AiFailureKind =
   | 'INSUFFICIENT_INPUTS'
   | 'REJECTED'
   | 'INVALID_RESPONSE';
+
+/** A de-identified file on disk, sent as the multipart part named by its key. */
+export interface InputFile {
+  key: string;
+  path: string;
+}
 
 export class AiServiceError extends Error {
   constructor(
@@ -47,19 +54,16 @@ export class AiBrokerService {
 
   async infer(
     request: InferenceRequest,
-    files: { key: string; data: Buffer }[] = [],
+    files: InputFile[] = [],
   ): Promise<InferenceResult> {
     let payload: string | FormData = JSON.stringify(request);
     if (files.length > 0) {
-      // Contract v0.7: the JSON request plus one part per MRI volume.
+      // Contract v0.7: the JSON request plus one part per MRI volume and slide.
+      // Each part is read from disk as it is sent, never held in memory.
       const form = new FormData();
       form.append('request', payload);
       for (const f of files) {
-        form.append(
-          f.key,
-          new Blob([new Uint8Array(f.data)]),
-          f.key.split('/').pop(),
-        );
+        form.append(f.key, await openAsBlob(f.path), f.key.split('/').pop());
       }
       payload = form;
     }

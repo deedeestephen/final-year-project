@@ -128,7 +128,7 @@ These screens talk to the server directly. They need the patient's **server id**
 
 - **Patient page.** Three cards under the patient's details: **Consent** (clinicians only), **Images and slides**, **AI analysis**.
 - **Consent.** List, record (type, method, consent text version) and withdraw (asks first). `POST /patients/{id}/consents`, `…/withdraw`.
-- **Images and slides.** Pick a file (`file_picker`), choose what it is (MRI, TRUS or CT; pathologists can also choose a slide: TIFF, SVS or NDPI, with an optional stain) and save.
+- **Images and slides.** Pick a file (`file_picker`), choose what it is (MRI, TRUS or CT; pathologists can also choose a slide: TIFF, SVS or NDPI, with an optional stain) and save. A file or slide the server could not de-identify says *Not sent to the AI* with the reason (`aiReady`, `aiExcludedReason`).
   - The file goes into the **upload queue** first (`core/uploads/upload_queue.dart`, Drift table `pending_uploads`, schema v2; schema v4 adds `sequence`). The queue copies it into the app's private storage, so the upload survives no connection, closing the app and the user moving the original.
   - The queue runs after every sync and when the user taps **Try now**. It sends the form fields first, then the file (as the server requires), with a progress bar.
   - Retries use the sync engine's rules: 2 s doubling to 15 min with jitter, and never sooner than `Retry-After`. Network errors, 408, 429 and 5xx are retried. Any other refusal (for example 415 "not a medical image") is shown in plain words and not retried.

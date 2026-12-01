@@ -19,9 +19,11 @@ import {
   storeEvaluation,
 } from '../../src/services/ai/evaluation-file';
 import {
+  SYNTHETIC_SLIDE_IDENTIFIERS,
   SYNTHETIC_VOLUME_IDENTIFIERS,
   makeSyntheticDicom,
   makeSyntheticMha,
+  makeSyntheticSlide,
 } from '../fixtures/synthetic-files';
 import {
   createDbTestApp,
@@ -64,9 +66,10 @@ interface Received {
     inputs: {
       clinical: Record<string, unknown>;
       imaging: { storageKey: string; modality: string; sequence?: string }[];
+      histopathology: { storageKey: string }[];
     };
   };
-  /** MRI volumes sent as multipart parts, by storage key (contract v0.7). */
+  /** MRI volumes and slides sent as multipart parts, by storage key (contract v0.7). */
   files: Record<string, Buffer>;
 }
 
@@ -203,6 +206,7 @@ describe('AI analysis jobs through the broker (real database, fake AI service)',
   const apps: NestExpressApplication[] = [];
   let app: NestExpressApplication;
   let clinician: string;
+  let pathologist: string;
   let otherClinician: string;
   let patientRole: string;
   let facility: string;
@@ -354,6 +358,10 @@ describe('AI analysis jobs through the broker (real database, fake AI service)',
       app,
       (await createUser(prisma, 'CLINICIAN', facility)).email,
     );
+    pathologist = await loginAs(
+      app,
+      (await createUser(prisma, 'PATHOLOGIST', facility)).email,
+    );
     otherClinician = await loginAs(
       app,
       (
@@ -482,7 +490,7 @@ describe('AI analysis jobs through the broker (real database, fake AI service)',
     );
   });
 
-  it('holds back files it cannot de-identify, and slides, and says why in the report', async () => {
+  it('holds back files it cannot de-identify and says why in the report', async () => {
     const patientId = await newPatient({ consent: true, record: true });
     // A scan whose pixels carry burned-in patient details.
     const upload = await http()
@@ -515,10 +523,8 @@ describe('AI analysis jobs through the broker (real database, fake AI service)',
     await idle();
     const sent = received.at(-1)!;
     expect(sent.body.inputs.imaging).toEqual([]);
-    expect(
-      (sent.body.inputs as unknown as { histopathology: unknown[] })
-        .histopathology,
-    ).toEqual([]);
+    // A slide uploaded before slides were de-identified is never sent.
+    expect(sent.body.inputs.histopathology).toEqual([]);
     const job = await getJob((queued.body as JobBody).id);
     expect(
       (job.report as unknown as { inputNotes: string[] }).inputNotes,
@@ -526,7 +532,50 @@ describe('AI analysis jobs through the broker (real database, fake AI service)',
       expect.stringMatching(
         /^MRI image from \d{4}-\d{2}-\d{2}: the scanner says patient details are burned into the image pixels\.$/,
       ) as string,
-      '1 slide was not sent: whole-slide images can carry a photo of the slide label, and slide de-identification is not built yet.',
+      expect.stringMatching(
+        /^Slide from \d{4}-\d{2}-\d{2}: uploaded before files were de-identified; upload it again to use it in an analysis\.$/,
+      ) as string,
+    ]);
+  });
+
+  it('sends the two newest slides as copies with the label blanked (ADR-015)', async () => {
+    const patientId = await newPatient({ consent: true, record: true });
+    const upload = (stain: string) =>
+      http()
+        .post(`/api/v1/patients/${patientId}/histopathology`)
+        .set(as(pathologist))
+        .field('format', 'TIFF')
+        .field('stain', stain)
+        .attach('file', makeSyntheticSlide(), 'slide.tif')
+        .expect(201);
+    for (const stain of ['H&E', 'H and E', 'PAS']) await upload(stain);
+    const rows = await prisma.histopathologySpecimen.findMany({
+      where: { patientId },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    const queued = await requestJob(patientId).expect(202);
+    await idle();
+    const sent = received.at(-1)!;
+    const keys = sent.body.inputs.histopathology.map((s) => s.storageKey);
+    expect(keys).toEqual(rows.slice(0, 2).map((r) => r.deidStorageKey));
+    expect(Object.keys(sent.files).sort()).toEqual([...keys].sort());
+    for (const file of Object.values(sent.files)) {
+      for (const value of Object.values(SYNTHETIC_SLIDE_IDENTIFIERS)) {
+        expect(file.toString('latin1')).not.toContain(value);
+      }
+    }
+    expect(JSON.stringify(sent.body)).not.toContain('PAS'); // the stain stays here
+    const job = await getJob((queued.body as JobBody).id);
+    expect(
+      (job.report as unknown as { inputNotes: string[] }).inputNotes,
+    ).toEqual([
+      expect.stringMatching(
+        /^Slide from \d{4}-\d{2}-\d{2} was not sent: only the 2 newest slides are graded in one analysis\.$/,
+      ) as string,
+      expect.stringMatching(
+        /^Slide from \d{4}-\d{2}-\d{2} is not marked as H&E: Model 4 learned only from H&E-stained slides/,
+      ) as string,
     ]);
   });
 

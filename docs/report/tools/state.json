@@ -1,7 +1,7 @@
 {
  "code": {
-  "date": "2026-11-30",
-  "commit": "cf038fd",
+  "date": "2026-12-01",
+  "commit": "50184fb",
   "uncommitted": true,
   "shots": {
    "backend-main": {
@@ -204,15 +204,15 @@
    },
    "backend-ai-request": {
     "file": "3-application-logic/backend/src/services/ai/ai.service.ts",
-    "first": 220,
-    "last": 258,
+    "first": 229,
+    "last": 267,
     "sha256": "3c3a2847d6a940e7"
    },
    "ai-router": {
     "file": "4-ai-intelligence-layer/ai-services/app/router.py",
-    "first": 52,
-    "last": 85,
-    "sha256": "d8f4c589976f0dff"
+    "first": 53,
+    "last": 86,
+    "sha256": "94bada2b5a99db77"
    },
    "backend-fairness": {
     "file": "3-application-logic/backend/src/services/ai/fairness.ts",
@@ -236,11 +236,11 @@
  },
  "pdf": {
   "date": "2026-12-01",
-  "manual": "2fef2449b14406c6"
+  "manual": "aece06122704a6a4"
  },
  "html": {
   "date": "2026-12-01",
-  "manual": "2fef2449b14406c6"
+  "manual": "aece06122704a6a4"
  },
  "diagrams": {
   "date": "2026-12-01",
@@ -278,7 +278,7 @@
    "docs/report/diagrams/usecase-system.puml": "53f0990ee578326b"
   },
   "inputs": {
-   "3-application-logic/backend/prisma/schema.prisma": "957c7a02a756f761",
+   "3-application-logic/backend/prisma/schema.prisma": "3d3ab5d08de2101b",
    "docs/access-matrix.md": "31a5194ba93da4e0",
    "2-api-gateway/openapi/ai-contract.yaml": "cf5563a726c0c4aa"
   }

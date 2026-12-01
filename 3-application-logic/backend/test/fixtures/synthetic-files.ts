@@ -204,6 +204,96 @@ export function makeNotAnImage(): Buffer {
   return Buffer.from('This is plain text, not an image.\n', 'utf8');
 }
 
+/** Planted in a slide's tags and label picture; none of it may reach the AI copy. */
+export const SYNTHETIC_SLIDE_IDENTIFIERS = {
+  artist: 'SYNTHETIC^SlidePatient',
+  description: 'SYNTHETIC MRN-0042',
+  label: 'SYNTHETIC LABEL 0042',
+};
+
+/**
+ * A whole-slide image in miniature (ADR-015): a tiled 16 x 16 grey scan whose tags
+ * name a (made-up) person, then an untiled label picture whose pixels spell out
+ * the slide label, as scanners store the photo of the paper label.
+ */
+export function makeSyntheticSlide(): Buffer {
+  const parts: Buffer[] = [];
+  let size = 0;
+  const add = (b: Buffer): number => {
+    if (size % 2) {
+      parts.push(Buffer.alloc(1));
+      size += 1;
+    }
+    const at = size;
+    parts.push(b);
+    size += b.length;
+    return at;
+  };
+  const text = (v: string): [number, number] => {
+    const b = Buffer.from(`${v}\0`, 'latin1');
+    return [b.length, add(b)];
+  };
+  // tag, type (2 = ASCII, 3 = SHORT, 4 = LONG), count, value or offset
+  type Entry = [number, number, number, number];
+  const ifd = (entries: Entry[]): { at: number; nextAt: number } => {
+    entries.sort((a, b) => a[0] - b[0]);
+    const b = Buffer.alloc(2 + entries.length * 12 + 4);
+    b.writeUInt16LE(entries.length, 0);
+    entries.forEach(([tag, type, count, value], i) => {
+      const at = 2 + i * 12;
+      b.writeUInt16LE(tag, at);
+      b.writeUInt16LE(type, at + 2);
+      b.writeUInt32LE(count, at + 4);
+      if (type === 3) b.writeUInt16LE(value, at + 8);
+      else b.writeUInt32LE(value, at + 8);
+    });
+    const at = add(b);
+    return { at, nextAt: at + b.length - 4 };
+  };
+  const grey = (width: number, height: number): Entry[] => [
+    [256, 3, 1, width],
+    [257, 3, 1, height],
+    [258, 3, 1, 8],
+    [259, 3, 1, 1], // no compression
+    [262, 3, 1, 1], // black is zero
+    [277, 3, 1, 1],
+  ];
+  add(Buffer.alloc(8)); // the header, filled in below
+
+  const tileAt = add(Buffer.alloc(256, 128));
+  const [descriptionLength, descriptionAt] = text(
+    SYNTHETIC_SLIDE_IDENTIFIERS.description,
+  );
+  const [artistLength, artistAt] = text(SYNTHETIC_SLIDE_IDENTIFIERS.artist);
+  const [dateLength, dateAt] = text('2026:09:01 10:00:00');
+  const scan = ifd([
+    ...grey(16, 16),
+    [270, 2, descriptionLength, descriptionAt],
+    [306, 2, dateLength, dateAt],
+    [315, 2, artistLength, artistAt],
+    [322, 3, 1, 16], // one 16 x 16 tile
+    [323, 3, 1, 16],
+    [324, 4, 1, tileAt],
+    [325, 4, 1, 256],
+  ]);
+  const labelPixels = Buffer.alloc(32, 0x20);
+  labelPixels.write(SYNTHETIC_SLIDE_IDENTIFIERS.label, 'latin1');
+  const labelAt = add(labelPixels);
+  const label = ifd([
+    ...grey(32, 1),
+    [273, 4, 1, labelAt],
+    [278, 3, 1, 1],
+    [279, 4, 1, 32],
+  ]);
+
+  const out = Buffer.concat(parts);
+  out.write('II', 0, 'latin1');
+  out.writeUInt16LE(42, 2);
+  out.writeUInt32LE(scan.at, 4);
+  out.writeUInt32LE(label.at, scan.nextAt);
+  return out;
+}
+
 /** Planted in a volume's header; none of it may reach the AI copy. */
 export const SYNTHETIC_VOLUME_IDENTIFIERS = {
   name: 'SYNTHETIC^VOLUME',
