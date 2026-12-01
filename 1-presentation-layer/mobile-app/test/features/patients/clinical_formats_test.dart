@@ -2,6 +2,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pca_mhealth/features/patients/presentation/clinical_formats.dart';
 
 void main() {
+  test('formatDateLong writes an ISO date as day, month name, year', () {
+    expect(formatDateLong('2026-08-20'), '20 August 2026');
+    expect(formatDateLong('2026-09-01'), '1 September 2026');
+    expect(formatDateLong('2026-08-20T08:00:00Z'), '20 August 2026');
+    expect(formatDateLong('not a date'), 'not a date');
+    expect(formatDateLong('2026-13-01'), '2026-13-01');
+  });
+
   group('symptomSummary', () {
     test('lists the symptoms answered yes, in the form order', () {
       expect(

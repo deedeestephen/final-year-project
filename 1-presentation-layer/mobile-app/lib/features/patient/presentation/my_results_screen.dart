@@ -69,7 +69,7 @@ class MyResultsScreen extends ConsumerWidget {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    'Visit on ${r.encounterDate}',
+                                    'Visit on ${formatDateLong(r.encounterDate)}',
                                     style: theme.textTheme.titleMedium,
                                   ),
                                   const SizedBox(height: AppSizes.xs),

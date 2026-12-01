@@ -158,6 +158,32 @@ String? validatePastDate(String? v, {required DateTime today}) {
 String formatDate(DateTime d) =>
     '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
+const _monthNames = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+/// Long readable form of an ISO date such as '2026-08-20' -> '20 August 2026'.
+/// Anything that is not a plain ISO date is returned unchanged.
+String formatDateLong(String iso) {
+  final m = RegExp(r'^(\d{4})-(\d{2})-(\d{2})').firstMatch(iso);
+  if (m == null) return iso;
+  final month = int.parse(m.group(2)!);
+  final day = int.parse(m.group(3)!);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return iso;
+  return '$day ${_monthNames[month - 1]} ${m.group(1)}';
+}
+
 /// Parses an optional decimal with at most [decimals] places in [min]..[max].
 ({double? value, String? error}) parseMeasurement(
   String? v, {

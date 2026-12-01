@@ -12,6 +12,7 @@ import '../../../shared/widgets/offline_banner.dart';
 import '../../auth/application/session_controller.dart';
 import '../application/patient_providers.dart';
 import '../domain/patient_models.dart';
+import '../../patients/presentation/clinical_formats.dart';
 import 'patient_widgets.dart';
 
 /// Shown instead of personal data until a clinic links the account.
@@ -196,7 +197,7 @@ class _LinkedCards extends ConsumerWidget {
           title: 'My results',
           description: latest == null
               ? 'No screening results yet.'
-              : 'Latest screening: ${latest.encounterDate}',
+              : 'Latest screening: ${formatDateLong(latest.encounterDate)}',
           descriptionKey: const Key('home.latest'),
           onTap: () => context.go(Routes.myResults),
         ),
