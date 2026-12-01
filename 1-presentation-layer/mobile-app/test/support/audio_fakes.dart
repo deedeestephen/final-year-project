@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:pca_mhealth/features/chat/application/voice_input.dart';
 import 'package:pca_mhealth/shared/audio/read_aloud.dart';
+import 'package:pca_mhealth/shared/web/url_opener.dart';
 
 /// The phone's speech-to-text, scripted by the test.
 class FakeSpeech implements SpeechService {
@@ -85,4 +86,16 @@ class FakeReadAloud implements ReadAloud {
 
   @override
   Future<void> setRate(double rate) async => rates.add(rate);
+}
+
+/// Remembers which web pages were asked for; opens nothing.
+class FakeUrlOpener implements UrlOpener {
+  final opened = <String>[];
+  bool result = true;
+
+  @override
+  Future<bool> open(String url) async {
+    opened.add(url);
+    return result;
+  }
 }

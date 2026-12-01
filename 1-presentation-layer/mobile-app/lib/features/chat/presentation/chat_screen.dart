@@ -7,6 +7,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../../../app/theme/tokens.dart';
 import '../../../core/connectivity/connectivity_service.dart';
 import '../../../shared/audio/read_aloud.dart';
+import '../../../shared/web/url_opener.dart';
 import '../../../shared/widgets/assistant_avatar.dart';
 import '../../../shared/widgets/offline_banner.dart';
 import '../../auth/application/session_controller.dart';
@@ -179,14 +180,22 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  Text(
-                    clinician
-                        ? 'Answers from reviewed reference cards'
-                        : 'Answers from reviewed health information',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: p.onPrimary,
+                  Semantics(
+                    label: clinician
+                        ? 'Answers come from reviewed reference cards'
+                        : 'Answers come from reviewed health information',
+                    excludeSemantics: true,
+                    child: Text(
+                      clinician
+                          ? 'Reviewed reference cards'
+                          : 'Reviewed answers',
+                      key: const Key('chat.subtitle'),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: p.onPrimary,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    overflow: TextOverflow.ellipsis,
                   ),
                 ],
               ),
@@ -912,27 +921,7 @@ class _AnswerCard extends ConsumerWidget {
                 message.sources.length == 1 ? 'Source' : 'Sources',
                 style: theme.textTheme.labelLarge,
               ),
-              for (final s in message.sources)
-                Padding(
-                  padding: const EdgeInsets.only(top: AppSizes.xs),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(
-                        Symbols.menu_book_rounded,
-                        size: 18,
-                        color: p.textSecondary,
-                      ),
-                      const SizedBox(width: AppSizes.sm),
-                      Expanded(
-                        child: SelectableText(
-                          s.url.isEmpty ? s.name : '${s.name}\n${s.url}',
-                          style: theme.textTheme.bodySmall,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+              for (final s in message.sources) _SourceLine(source: s),
             ],
             if (message.reviewStatus != null) ...[
               const SizedBox(height: AppSizes.sm),
@@ -989,3 +978,72 @@ class _ListenToAnswer extends ConsumerWidget {
 /// "claude-haiku-4-5-20251001" -> "Claude"; other names are shown as they are.
 String _modelName(String model) =>
     model.toLowerCase().startsWith('claude') ? 'Claude' : model;
+
+/// One source, shown by its name. When it has a web address, a tap opens it.
+class _SourceLine extends ConsumerWidget {
+  const _SourceLine({required this.source});
+
+  final ChatSource source;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final p = context.colors;
+    final hasLink = source.url.isNotEmpty;
+    final row = Row(
+      children: [
+        Icon(Symbols.menu_book_rounded, size: 18, color: p.textSecondary),
+        const SizedBox(width: AppSizes.sm),
+        Expanded(
+          child: Text(
+            source.name,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: hasLink ? p.linkText : null,
+              decoration: hasLink ? TextDecoration.underline : null,
+              decorationColor: p.linkText,
+            ),
+          ),
+        ),
+        if (hasLink)
+          Icon(Symbols.open_in_new_rounded, size: 18, color: p.linkText),
+      ],
+    );
+    if (!hasLink) {
+      return Padding(
+        padding: const EdgeInsets.only(top: AppSizes.xs),
+        child: Semantics(
+          container: true,
+          label: 'Source: ${source.name}',
+          excludeSemantics: true,
+          child: row,
+        ),
+      );
+    }
+    return Semantics(
+      container: true,
+      link: true,
+      button: true,
+      label: 'Source: ${source.name}, opens a web page',
+      excludeSemantics: true,
+      onTap: () => _open(context, ref),
+      child: InkWell(
+        key: Key('chat.source.${source.name}'),
+        onTap: () => _open(context, ref),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: row,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _open(BuildContext context, WidgetRef ref) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final ok = await ref.read(urlOpenerProvider).open(source.url);
+    if (!ok) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Could not open the web page.')),
+      );
+    }
+  }
+}

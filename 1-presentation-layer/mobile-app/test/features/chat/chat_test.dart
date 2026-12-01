@@ -73,6 +73,7 @@ void main() {
   late InMemoryTokenStore store;
   late FakeSpeech speech;
   late FakeReadAloud reader;
+  late FakeUrlOpener urls;
 
   FakeBackend backendFor(List<String> roles) => FakeBackend()
     ..on('POST /auth/login', FakeResponse(200, loginJson(userJson())))
@@ -103,6 +104,7 @@ void main() {
     store = InMemoryTokenStore();
     speech = FakeSpeech(availability: voice);
     reader = FakeReadAloud();
+    urls = FakeUrlOpener();
     await pumpApp(
       tester,
       backend: backend,
@@ -110,6 +112,7 @@ void main() {
       connectivity: connectivity,
       speech: speech,
       reader: reader,
+      urlOpener: urls,
     );
     await tester.enter('login.email', 'someone@demo.pca-mhealth.test');
     await tester.enter('login.password', 'a-password-1234');
@@ -142,12 +145,64 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Source'), findsOneWidget);
-    expect(find.textContaining('NHS: PSA testing'), findsOneWidget);
+    expect(find.text('NHS: PSA testing'), findsOneWidget);
+    // Only the name is shown, not the long web address.
+    expect(find.textContaining('https://'), findsNothing);
     expect(
       find.textContaining('Content status: Draft for review'),
       findsOneWidget,
     );
     expect(find.textContaining('not medical advice'), findsOneWidget);
+  });
+
+  testWidgets('the header says "Reviewed answers" and keeps a full label', (
+    tester,
+  ) async {
+    await openChat(tester);
+    expect(find.text('Reviewed answers'), findsOneWidget);
+    expect(find.text('Answers from reviewed health information'), findsNothing);
+    final handle = tester.ensureSemantics();
+    await tester.pump();
+    expect(
+      find.bySemanticsLabel('Answers come from reviewed health information'),
+      findsOneWidget,
+    );
+    handle.dispose();
+  });
+
+  testWidgets('a source shows its name; a tap opens its web page', (
+    tester,
+  ) async {
+    await openChat(tester);
+    await tester.tapKey('chat.suggestion.0');
+    final handle = tester.ensureSemantics();
+    await tester.pump();
+    expect(
+      tester.getSemantics(
+        find.byKey(const Key('chat.source.NHS: PSA testing')),
+      ),
+      matchesSemantics(
+        label: 'Source: NHS: PSA testing, opens a web page',
+        isLink: true,
+        isButton: true,
+        hasTapAction: true,
+      ),
+    );
+    handle.dispose();
+    await tester.tapKey('chat.source.NHS: PSA testing');
+    await settle(tester);
+    expect(urls.opened, [
+      'https://www.nhs.uk/conditions/prostate-cancer/psa-testing/',
+    ]);
+  });
+
+  testWidgets('says so when a source page cannot be opened', (tester) async {
+    await openChat(tester);
+    urls.result = false;
+    await tester.tapKey('chat.suggestion.0');
+    await tester.tapKey('chat.source.NHS: PSA testing');
+    await settle(tester);
+    expect(find.text('Could not open the web page.'), findsOneWidget);
   });
 
   testWidgets('typed questions are sent, and the conversation is reused', (
@@ -249,7 +304,7 @@ void main() {
     tester,
   ) async {
     await openChat(tester, roles: ['CLINICIAN']);
-    expect(find.text('Answers from reviewed reference cards'), findsOneWidget);
+    expect(find.text('Reviewed reference cards'), findsOneWidget);
     expect(find.text('What does PI-RADS 4 mean?'), findsOneWidget);
     expect(
       find.textContaining('do not replace clinical judgement'),

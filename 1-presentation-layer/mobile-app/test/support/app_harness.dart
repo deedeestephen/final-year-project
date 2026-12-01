@@ -13,6 +13,7 @@ import 'package:pca_mhealth/core/providers.dart';
 import 'package:pca_mhealth/core/storage/token_store.dart';
 import 'package:pca_mhealth/features/chat/application/voice_input.dart';
 import 'package:pca_mhealth/shared/audio/read_aloud.dart';
+import 'package:pca_mhealth/shared/web/url_opener.dart';
 
 import 'audio_fakes.dart';
 import 'fakes.dart';
@@ -99,6 +100,7 @@ List<Override> testOverrides({
   AppDatabase? database,
   FakeSpeech? speech,
   FakeReadAloud? reader,
+  FakeUrlOpener? urlOpener,
   List<Override> extra = const [],
 }) => [
   appDatabaseProvider.overrideWithValue(database ?? memoryDatabase()),
@@ -112,6 +114,8 @@ List<Override> testOverrides({
   // The phone's speech services do not exist in tests.
   speechServiceProvider.overrideWithValue(speech ?? FakeSpeech()),
   readAloudProvider.overrideWithValue(reader ?? FakeReadAloud()),
+  // No browser in tests.
+  urlOpenerProvider.overrideWithValue(urlOpener ?? FakeUrlOpener()),
   ...extra,
 ];
 
@@ -132,6 +136,7 @@ Future<void> pumpApp(
   AppDatabase? database,
   FakeSpeech? speech,
   FakeReadAloud? reader,
+  FakeUrlOpener? urlOpener,
   List<Override> overrides = const [],
 }) async {
   final db = database ?? memoryDatabase();
@@ -149,6 +154,7 @@ Future<void> pumpApp(
         database: db,
         speech: speech,
         reader: reader,
+        urlOpener: urlOpener,
         extra: overrides,
       ),
       child: const PcaApp(),
