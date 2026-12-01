@@ -1,6 +1,6 @@
 # ADR-005: Administration is a separate web app (React + TypeScript)
 
-- **Status:** Accepted (owner request, 2026-09-24). Replaces the admin screens that were in the Flutter app (commit `c03e70d`).
+- **Status:** Accepted (owner request, 2026-09-24). Replaces the admin screens that were in the Flutter app (commit `60bb445`).
 - **Context:** The owner asked for administration to be separate from the mobile app. It should be a web app used on a desktop, and it should still work on smaller screens.
 
 ## Decision

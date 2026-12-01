@@ -33,19 +33,19 @@ The folders follow the six layers of the architecture ([docs/architecture.md](do
 
 | # | Phase | Status |
 |---|---|---|
-| 0–1 | Analysis, repository, CI and quality gate | Done (`bd5af4b`, `6520784`) |
-| 2–5 | Database, API gateway, sign-in and roles, patients and consent | Done (`f70dafe`, `c32a729`, `af0dbbb`, `d3bf0be`) |
-| 6–9 | Offline sync, phone app foundation, patient app, clinician and pathologist screens | Done (`5f77bd6`, `d726503`, `7c3aa00`, `e85f15a`) |
-| 10–12 | Imaging and slides, AI service (mock models), explanations and evaluation | Done (`e1959f4`, `f379c26`, `0fd06c1`) |
-| 13 | Chatbot: answers from a reviewed knowledge base, quoted ([ADR-009](docs/decisions/ADR-009-offline-extractive-chatbot.md)) or written by Claude from it ([ADR-010](docs/decisions/ADR-010-claude-for-chat-answers.md)) | Done for English (`21b9634`, `2841f7b`, `5f3624f`, and the docs commit); the knowledge base awaits clinician sign-off |
-| 14 | FHIR R4 export and SmartCare Pro mock | Done (`dae7661`) |
-| 15 | Security and compliance review | Done (`3bbb4ec`) |
-| 16 | End-to-end workflows on the live system | Done (`763f1a8`) |
-| 17 | Performance against the research targets | Done (`a70ecc8`) |
+| 0–1 | Analysis, repository, CI and quality gate | Done (`713505f`, `a9ce321`) |
+| 2–5 | Database, API gateway, sign-in and roles, patients and consent | Done (`e0bad4e`, `48d4ff8`, `68e3c34`, `b73eeed`) |
+| 6–9 | Offline sync, phone app foundation, patient app, clinician and pathologist screens | Done (`fbe1509`, `3e7998c`, `040bfec`, `c58cde1`) |
+| 10–12 | Imaging and slides, AI service (mock models), explanations and evaluation | Done (`a6efaa7`, `7dd9bf0`, `d1dce8a`) |
+| 13 | Chatbot: answers from a reviewed knowledge base, quoted ([ADR-009](docs/decisions/ADR-009-offline-extractive-chatbot.md)) or written by Claude from it ([ADR-010](docs/decisions/ADR-010-claude-for-chat-answers.md)) | Done for English (`b5ba257`, `aaaaa80`, `bb13748`, and the docs commit); the knowledge base awaits clinician sign-off |
+| 14 | FHIR R4 export and SmartCare Pro mock | Done (`19aea46`) |
+| 15 | Security and compliance review | Done (`9dee434`) |
+| 16 | End-to-end workflows on the live system | Done (`91c8c43`) |
+| 17 | Performance against the research targets | Done (`560ee78`) |
 | 18 | Final quality audit | Done (see the [development log](docs/development-log.md)) |
-| extra | Admin website, activity dashboard, dark mode, "modern health app" redesign | Done (`bfd9cfc`, `5bc85f3`, `967c988`, `0aebf4e`, `12c1d57`) |
+| extra | Admin website, activity dashboard, dark mode, "modern health app" redesign | Done (`1e062be`, `f7320db`, `f9598ab`, `5506350`, `e972fff`) |
 | extra | Awareness-blue theme, modern icons and the assistant bot ([ADR-011](docs/decisions/ADR-011-awareness-blue-and-modern-icons.md)); voice messages and read-aloud ([ADR-012](docs/decisions/ADR-012-voice-input-and-read-aloud.md)) | Done (see the [development log](docs/development-log.md)) |
-| extra | Proposal review: report diagrams ([report-figures.md](docs/report-figures.md)), a user-testing kit ([uat/](docs/uat/README.md)), a biomedical meaning search for the assistant ([ADR-013](docs/decisions/ADR-013-hybrid-retrieval-medcpt.md)), and push notifications ([ADR-014](docs/decisions/ADR-014-push-notifications-fcm.md)) | Done (`0fde88c`, `9104c32`, `b3dd3d4`, and the push commit); push is switched on with the owner's Firebase project |
+| extra | Proposal review: report diagrams ([report-figures.md](docs/report-figures.md)), a user-testing kit ([uat/](docs/uat/README.md)), a biomedical meaning search for the assistant ([ADR-013](docs/decisions/ADR-013-hybrid-retrieval-medcpt.md)), and push notifications ([ADR-014](docs/decisions/ADR-014-push-notifications-fcm.md)) | Done (`836c314`, `abdee15`, `213e875`, and the push commit); push is switched on with the owner's Firebase project |
 
 **Still waiting for outside input:**
 - **Trained AI models:** see the [integration guide](docs/ai-model-integration-guide.md). The mocks stay labelled until then.

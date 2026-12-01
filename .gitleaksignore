@@ -2,14 +2,22 @@
 # one exact finding (commit:file:rule:line), so a new finding is never hidden.
 #
 # Password made up for the throwaway integration-test database (synthetic users only):
-d3bf0be32aa3dc0391e1d9723134f08509e681ed:backend/test/db/helpers.ts:generic-api-key:15
+b73eeedc5e17714080f21a1ebc313beb36b4baed:backend/test/db/helpers.ts:generic-api-key:15
 # New password typed in a password-change integration test (synthetic user):
-af0dbbbb907c5d4947cab2bfbc6683c19c03e030:backend/test/db/auth.int-spec.ts:generic-api-key:89
+68e3c340cb052551f0427863d06f0cdd52d1fb30:backend/test/db/auth.int-spec.ts:generic-api-key:89
 # Fake server answer in a (since removed) Flutter admin widget test:
-c03e70d9a5f1dadbe536cd843d8e5ce0b4f636cc:mobile/test/features/admin/admin_test.dart:generic-api-key:92
+60bb44550c23f178c7369c49004c8df626d7051a:mobile/test/features/admin/admin_test.dart:generic-api-key:92
 # Public CircleCI badge placeholder ("abc123def456") from the NestJS starter README:
-6520784f2fc9dc5e1f97bf6aba7f8ce0d510a991:backend/README.md:generic-api-key:5
+a9ce3213091d2daf38ba1f7b09b9cf6571f6a873:backend/README.md:generic-api-key:5
 # Made-up one-time password in a fake server answer, admin website test (2026-09-29):
-6968791c556a7c99c24fc0909fb021166b96b25f:1-presentation-layer/admin-panel-web/src/pages/UsersPages.test.tsx:generic-api-key:148
+f59cdfd6f93eb89e25df0c7358afaed423d98516:1-presentation-layer/admin-panel-web/src/pages/UsersPages.test.tsx:generic-api-key:148
 # SHA-256 checksum of the public MedCPT tokenizer file, pinned for its download (ADR-013, 2026-10-01):
+213e8758556a8a99edd598398b522ff773e90a3e:4-ai-intelligence-layer/ai-services/app/chat/embeddings.py:generic-api-key:33
+# The same findings under their commit ids before the co-author lines were removed
+# from the history (2026-12-01); those commits stay in local backups.
 b3dd3d45ac2304bcf84ba6e583729cc32e4cceb8:4-ai-intelligence-layer/ai-services/app/chat/embeddings.py:generic-api-key:33
+6968791c556a7c99c24fc0909fb021166b96b25f:1-presentation-layer/admin-panel-web/src/pages/UsersPages.test.tsx:generic-api-key:148
+c03e70d9a5f1dadbe536cd843d8e5ce0b4f636cc:mobile/test/features/admin/admin_test.dart:generic-api-key:92
+d3bf0be32aa3dc0391e1d9723134f08509e681ed:backend/test/db/helpers.ts:generic-api-key:15
+af0dbbbb907c5d4947cab2bfbc6683c19c03e030:backend/test/db/auth.int-spec.ts:generic-api-key:89
+6520784f2fc9dc5e1f97bf6aba7f8ce0d510a991:backend/README.md:generic-api-key:5

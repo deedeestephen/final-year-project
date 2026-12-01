@@ -1,6 +1,6 @@
 # Security and compliance review (Phase 15)
 
-**Date:** 2026-09-28. **Scope:** the whole system at commit `dae7661` plus the fixes below: backend (API gateway and services), AI service boundary, mobile app, admin website, reverse-proxy template, data stores, dependencies and the repository history. **Reviewer:** development team (Claude), for the project owner. This is an internal review, not an independent penetration test (see R-7).
+**Date:** 2026-09-28. **Scope:** the whole system at commit `19aea46` plus the fixes below: backend (API gateway and services), AI service boundary, mobile app, admin website, reverse-proxy template, data stores, dependencies and the repository history. **Reviewer:** development team (Claude), for the project owner. This is an internal review, not an independent penetration test (see R-7).
 
 ## Method
 

@@ -1,7 +1,7 @@
 {
  "code": {
   "date": "2026-11-30",
-  "commit": "1daab9b",
+  "commit": "cf038fd",
   "uncommitted": true,
   "shots": {
    "backend-main": {
@@ -235,15 +235,15 @@
   }
  },
  "pdf": {
-  "date": "2026-11-30",
+  "date": "2026-12-01",
   "manual": "2fef2449b14406c6"
  },
  "html": {
-  "date": "2026-11-30",
+  "date": "2026-12-01",
   "manual": "2fef2449b14406c6"
  },
  "diagrams": {
-  "date": "2026-11-30",
+  "date": "2026-12-01",
   "sources": {
    "docs/report/diagrams/activity-ai-analysis.puml": "c4dd124aa41762e1",
    "docs/report/diagrams/activity-chat-answer.puml": "20b0c8e419b1cc82",
@@ -284,7 +284,7 @@
   }
  },
  "figures": {
-  "date": "2026-11-30",
+  "date": "2026-12-01",
   "document": "4002c0229d50d82d"
  },
  "uat": {

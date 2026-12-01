@@ -12,61 +12,63 @@ Project starts 2026-09-23
 saturday are open
 sunday are open
 hide footbox
-[Phase 0 project analysis, architecture, plan, ADRs (bd5af4b)] happens 2026-09-23
-[Phase 1 monorepo skeleton, quality gate and CI (6520784)] happens 2026-09-23
-[Phase 2 schema, migrations, audit chain, storage abstractions (f70dafe)] happens 2026-09-23
-[Phase 3 gateway foundation (c32a729)] happens 2026-09-23
-[Phase 4 authentication, sessions and RBAC (af0dbbb)] happens 2026-09-23
-[Phase 5 patients, clinical records and consent (d3bf0be)] happens 2026-09-24
-[Phase 7 Flutter foundation (d726503)] happens 2026-09-24
-[Phase 6 offline-first sync, Galaxy S9+ device support (5f77bd6)] happens 2026-09-24
-[Phase 8 patient workflow (7c3aa00)] happens 2026-09-24
-[Admin page, role permissions, sign-up ID, Zambian colours (c03e70d)] happens 2026-09-24
-[Separate React admin portal, per-user rate limits, scalability (bfd9cfc)] happens 2026-09-24
-[Clinical Field Health design system (5bc85f3)] happens 2026-09-24
-[Phase 10 imaging and histopathology files (e1959f4)] happens 2026-09-24
-[Phase 11 AI service foundation (f379c26)] happens 2026-09-25
-[Organise the repository by the six architecture layers (bfb6374)] happens 2026-09-25
-[Phase 12 explainability pipeline and evaluation endpoint (0fd06c1)] happens 2026-09-25
-[AI model integration guide and chatbot build plan (beb163b)] happens 2026-09-25
-[Phase 9 clinician and pathologist workflow (e85f15a)] happens 2026-09-25
-[Dark mode and settings screen (0aebf4e)] happens 2026-09-28
-[Phase 14 de-identified FHIR R4 export and SmartCare Pro mock (dae7661)] happens 2026-09-28
-[Phase 15 security and compliance review (3bbb4ec)] happens 2026-09-28
-[Activity dashboard for the phone app and a new navigation bar (967c988)] happens 2026-09-28
-["modern health app" redesign, all screens, light and dark (12c1d57)] happens 2026-09-28
-[Phase 16 end-to-end workflows on the live system (763f1a8)] happens 2026-09-28
-[Phase 17 performance measured against the research targets (a70ecc8)] happens 2026-09-29
-[Phase 13 milestone 1, knowledge base and offline extractive answers (21b9634)] happens 2026-09-29
-[Phase 13 milestone 2, chat API with safety rules (2841f7b)] happens 2026-09-29
-[Phase 13 milestone 3, "Ask a question" and "Ask the assistant" in the app (5f3624f)] happens 2026-09-29
-[Phase 13 measured and documented (26dcb9b)] happens 2026-09-29
-[The assistant chats, and Claude can write its answers (7b91756)] happens 2026-09-29
-[Plain words for chat actions in the dashboard feed (6150f22)] happens 2026-09-29
-[Awareness blue, modern icons, assistant bot, voice messages and read-aloud (1b32380)] happens 2026-09-29
-[Use the PC's own PostgreSQL 18 and MongoDB 8.3 (395441a)] happens 2026-09-29
-[Delete accounts from the admin website (47dcffc)] happens 2026-09-29
-[New chats, past chats and casual conversation (3fae63c)] happens 2026-09-29
-[Operations manual: how it was built and how to run it without an assistant (485825f)] happens 2026-09-30
-[Dev-up.ps1: start when Docker Desktop is not running (bba633c)] happens 2026-09-30
-[Development log: chat features checked on the emulator; voice recognition s... (9cdccac)] happens 2026-09-30
-[Operations manual: a tool to rebuild its pictures, PDF and web page (dd1813e)] happens 2026-10-01
-[Diagrams and figures for the final-year report; proposal gaps listed (0fde88c)] happens 2026-10-01
-[User acceptance testing kit (proposal §3.8.2, NFR-04) (9104c32)] happens 2026-10-01
-[Meaning search with MedCPT next to the keyword search (ADR-013) (b3dd3d4)] happens 2026-10-01
-[Push notifications through Firebase Cloud Messaging (ADR-014) (41fd514)] happens 2026-10-02
-[Meaning chooses the article, keywords the section (ADR-013 fix) (3c1c619)] happens 2026-10-02
-[Check out text files with LF line endings on every platform (b304748)] happens 2026-10-02
-[Generate the Prisma client on install; validate without a database (8af29d1)] happens 2026-10-02
-[A lockout no longer ends sessions that are already signed in (a815f2f)] happens 2026-10-02
-[A malformed refresh cookie gets 401, not a server error (dc0fb06)] happens 2026-10-02
-[DB test: a lockout leaves open sessions working (4e22352)] happens 2026-10-02
-[Review of 2 October 2026: checks run, defects fixed, findings (80e73e1)] happens 2026-10-02
-[Review follow-up: pushes stop when sessions end; visible field outlines (d4467b4)] happens 2026-10-03
-[Linking an app account has the admin page's safeguards (M-2) (e106c34)] happens 2026-10-03
-[Claude chat answers work with anthropic 1.x (ADR-010) (575b547)] happens 2026-10-14
-[Biopsy, family history and symptoms on the screening form, sent to the AI a... (71a280b)] happens 2026-10-14
-[The owner's trained PI-CAI models behind the router (ADR-015) (a2c973e)] happens 2026-11-30
-[MRI exams as volume files for the trained models (ADR-015) (cf7b920)] happens 2026-11-30
-[MRI volume uploads with their sequence; the research report (ADR-015) (1daab9b)] happens 2026-11-30
+[Phase 0 project analysis, architecture, plan, ADRs (713505f)] happens 2026-09-23
+[Phase 1 monorepo skeleton, quality gate and CI (a9ce321)] happens 2026-09-23
+[Phase 2 schema, migrations, audit chain, storage abstractions (e0bad4e)] happens 2026-09-23
+[Phase 3 gateway foundation (48d4ff8)] happens 2026-09-23
+[Phase 4 authentication, sessions and RBAC (68e3c34)] happens 2026-09-23
+[Phase 5 patients, clinical records and consent (b73eeed)] happens 2026-09-24
+[Phase 7 Flutter foundation (3e7998c)] happens 2026-09-24
+[Phase 6 offline-first sync, Galaxy S9+ device support (fbe1509)] happens 2026-09-24
+[Phase 8 patient workflow (040bfec)] happens 2026-09-24
+[Admin page, role permissions, sign-up ID, Zambian colours (60bb445)] happens 2026-09-24
+[Separate React admin portal, per-user rate limits, scalability (1e062be)] happens 2026-09-24
+[Clinical Field Health design system (f7320db)] happens 2026-09-24
+[Phase 10 imaging and histopathology files (a6efaa7)] happens 2026-09-24
+[Phase 11 AI service foundation (7dd9bf0)] happens 2026-09-25
+[Organise the repository by the six architecture layers (11cac91)] happens 2026-09-25
+[Phase 12 explainability pipeline and evaluation endpoint (d1dce8a)] happens 2026-09-25
+[AI model integration guide and chatbot build plan (60c2407)] happens 2026-09-25
+[Phase 9 clinician and pathologist workflow (c58cde1)] happens 2026-09-25
+[Dark mode and settings screen (5506350)] happens 2026-09-28
+[Phase 14 de-identified FHIR R4 export and SmartCare Pro mock (19aea46)] happens 2026-09-28
+[Phase 15 security and compliance review (9dee434)] happens 2026-09-28
+[Activity dashboard for the phone app and a new navigation bar (f9598ab)] happens 2026-09-28
+["modern health app" redesign, all screens, light and dark (e972fff)] happens 2026-09-28
+[Phase 16 end-to-end workflows on the live system (91c8c43)] happens 2026-09-28
+[Phase 17 performance measured against the research targets (560ee78)] happens 2026-09-29
+[Phase 13 milestone 1, knowledge base and offline extractive answers (b5ba257)] happens 2026-09-29
+[Phase 13 milestone 2, chat API with safety rules (aaaaa80)] happens 2026-09-29
+[Phase 13 milestone 3, "Ask a question" and "Ask the assistant" in the app (bb13748)] happens 2026-09-29
+[Phase 13 measured and documented (0900483)] happens 2026-09-29
+[The assistant chats, and Claude can write its answers (1c14f5a)] happens 2026-09-29
+[Plain words for chat actions in the dashboard feed (ff629f8)] happens 2026-09-29
+[Awareness blue, modern icons, assistant bot, voice messages and read-aloud (2d13e82)] happens 2026-09-29
+[Use the PC's own PostgreSQL 18 and MongoDB 8.3 (1a2c66b)] happens 2026-09-29
+[Delete accounts from the admin website (8b8ae89)] happens 2026-09-29
+[New chats, past chats and casual conversation (3ccc136)] happens 2026-09-29
+[Operations manual: how it was built and how to run it without an assistant (fce2815)] happens 2026-09-30
+[Dev-up.ps1: start when Docker Desktop is not running (0276369)] happens 2026-09-30
+[Development log: chat features checked on the emulator; voice recognition s... (1c87185)] happens 2026-09-30
+[Operations manual: a tool to rebuild its pictures, PDF and web page (b75140e)] happens 2026-10-01
+[Diagrams and figures for the final-year report; proposal gaps listed (836c314)] happens 2026-10-01
+[User acceptance testing kit (proposal §3.8.2, NFR-04) (abdee15)] happens 2026-10-01
+[Meaning search with MedCPT next to the keyword search (ADR-013) (213e875)] happens 2026-10-01
+[Push notifications through Firebase Cloud Messaging (ADR-014) (ab0943a)] happens 2026-10-02
+[Meaning chooses the article, keywords the section (ADR-013 fix) (1149922)] happens 2026-10-02
+[Check out text files with LF line endings on every platform (15c77a1)] happens 2026-10-02
+[Generate the Prisma client on install; validate without a database (52f3786)] happens 2026-10-02
+[A lockout no longer ends sessions that are already signed in (4a19a19)] happens 2026-10-02
+[A malformed refresh cookie gets 401, not a server error (faeebd5)] happens 2026-10-02
+[DB test: a lockout leaves open sessions working (a8bbbbc)] happens 2026-10-02
+[Review of 2 October 2026: checks run, defects fixed, findings (69c93c4)] happens 2026-10-02
+[Review follow-up: pushes stop when sessions end; visible field outlines (bae0b8c)] happens 2026-10-03
+[Linking an app account has the admin page's safeguards (M-2) (752b77d)] happens 2026-10-03
+[Claude chat answers work with anthropic 1.x (ADR-010) (2aa595d)] happens 2026-10-14
+[Biopsy, family history and symptoms on the screening form, sent to the AI a... (8f1aa2a)] happens 2026-10-14
+[The owner's trained PI-CAI models behind the router (ADR-015) (0355dd5)] happens 2026-11-30
+[MRI exams as volume files for the trained models (ADR-015) (cbac586)] happens 2026-11-30
+[MRI volume uploads with their sequence; the research report (ADR-015) (cf038fd)] happens 2026-11-30
+[Accuracy figures from the owner's stored results, shown in the report (ADR-... (336c9bd)] happens 2026-11-30
+[Grad-CAM heatmaps for the trained ResNet-50 (FR-06, ADR-015) (0e576b6)] happens 2026-11-30
 @endgantt

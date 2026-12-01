@@ -956,18 +956,18 @@ The device run signs out whoever was signed in on the emulator.
 **Objective:** the proposal's RAG chatbot (FR-07, UC-07), built within the project rules: no paid services, no invented medical content, and synthetic data only. The owner asked for it once the other phases were done. The defaults for the plan's open decisions are recorded in [ADR-009](decisions/ADR-009-offline-extractive-chatbot.md).
 
 **Built (four milestones):**
-1. **Knowledge base and answers** (`21b9634`):
+1. **Knowledge base and answers** (`b5ba257`):
    - `4-ai-intelligence-layer/knowledge-base/` holds the app's 6 Learn articles, kept word for word by a test, and 5 clinician cards: ISUP grade groups, PI-RADS v2.1, PSA density and free PSA, DRE findings, and the AI report.
    - The four journal citations were checked in PubMed. One DOI I remembered was wrong, and the verified one is used.
    - Everything is marked *draft for review by a qualified clinician*.
    - The AI service's `POST /v1/chat/answer` uses BM25 retrieval with a small everyday-word map, and quotes whole passages. It says "no match" rather than guessing, and patients never get clinician content (AI contract v0.3).
-2. **Chat API** (`2841f7b`):
+2. **Chat API** (`aaaaa80`):
    - `/api/v1/chat/conversations` (`chatbot:use`: patients and clinicians).
    - Safety rules run before any look-up: urgent-care text for emergencies and self-harm; refusals for medicines and doses, and (patients) for their own results or a diagnosis.
    - Output check: a source is required and no dose may appear.
    - MongoDB storage for the owner only, with a TTL retention of 180 days, a chat limit of 30 an hour, and an audit entry without text.
    - Access matrix: 72 routes. Patients may use `/chat` as one of their own areas.
-3. **App screens** (`5f3624f`):
+3. **App screens** (`bb13748`):
    - "Ask a question" (patient home) and "Ask the assistant" (clinician home), guarded to those roles.
    - Quoted answers with sources, review status and disclaimer; labelled safety answers; suggestions; offline state; "New conversation" and "Delete conversation".
 4. **Measured and documented:** 100 clinicians asking every 2–8 s: P50 25 ms, P95 43 ms, 0 errors (target 2 s).
@@ -1185,7 +1185,7 @@ Recorded in [ADR-011](decisions/ADR-011-awareness-blue-and-modern-icons.md) and 
 A PDF version (48 pages) is in `docs/report/`.
 
 **Screenshots** (in `docs/report/img/`, 43 images, 2.3 MB):
-- **Code:** 25 excerpts, cut from the files on disk at commit `3fae63c` with their file names and line numbers. They were highlighted with Pygments and photographed with headless Chrome.
+- **Code:** 25 excerpts, cut from the files on disk at commit `3ccc136` with their file names and line numbers. They were highlighted with Pygments and photographed with headless Chrome.
 - **Terminal:** 5 captures of real command output: the table list, `docker compose ps`, the health checks, `prisma migrate status` and the backend gate.
 - **Phone app:** 10 screens (renders with synthetic data, and two from the emulator).
 - **Admin website:** 3 screens, with synthetic API answers.
