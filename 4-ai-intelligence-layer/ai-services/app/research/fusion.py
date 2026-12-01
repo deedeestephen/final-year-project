@@ -3,8 +3,13 @@
 From `model5_results.json` and `model5_final_model.json`: nine inputs; the four MRI
 inputs (the full ANN, the ResNet-50 and the two U-Net values) were dropped together
 during training ("modality dropout"), so the model knows two situations: all four
-present, or none. XGBoost handles a missing value itself. Training stopped early at
-tree 18 (`best_iteration` 17), so only those trees are used.
+present, or none. XGBoost handles a missing value itself. A file saved after early
+stopping keeps its `best_iteration` and only trees up to it are used, as
+`XGBClassifier.predict_proba` does; a file trained for a fixed number of trees uses all.
+
+The cut-offs below come from cross-validation, whose fold models used about 183 trees.
+They only mean something for a final model whose scores spread the same way, which
+`catalog.FUSION_CUTOFFS_FIT` records for the installed file (checked in test_research).
 """
 
 import math
@@ -44,7 +49,7 @@ LABELS = {
 
 
 class Fusion:
-    def __init__(self, path: Path) -> None:
+    def __init__(self, path: Path, cutoffs_fit: bool = True) -> None:
         import xgboost as xgb
 
         booster = xgb.Booster()
@@ -52,10 +57,14 @@ class Fusion:
         if tuple(booster.feature_names or ()) != FEATURES:
             raise ValueError(f"unexpected fusion inputs: {booster.feature_names}")
         best = booster.attr("best_iteration")
-        if best is None:
-            raise ValueError("the fusion model has no best_iteration")
         self._booster: Any = booster
-        self._trees = (0, int(best) + 1)
+        self._trees = (0, int(best) + 1 if best is not None else booster.num_boosted_rounds())
+        #: Whether the cross-validation cut-offs apply to this file's scores.
+        self.cutoffs_fit = cutoffs_fit
+
+    @property
+    def trees(self) -> int:
+        return self._trees[1]
 
     def _matrix(self, values: dict[str, float]) -> Any:
         import xgboost as xgb

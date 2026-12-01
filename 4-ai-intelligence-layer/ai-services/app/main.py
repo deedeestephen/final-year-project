@@ -1,5 +1,6 @@
 import logging
 import os
+import tempfile
 import threading
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -26,6 +27,7 @@ from app.chat.kb import KnowledgeBase, KnowledgeBaseError, default_knowledge_bas
 from app.chat.meaning import MeaningIndex, MeaningLoader
 from app.config import Settings, get_settings
 from app.contract import InferenceRequest, InferenceResult, ModelInfo
+from app.research.histopathology import MAX_SLIDE_BYTES, MAX_SLIDES
 from app.research.mri import MAX_FILE_BYTES, SEQUENCES
 from app.research.runtime import INFERENCE_LOCK
 from app.router import InsufficientInputsError, ModelRouter, default_router
@@ -168,8 +170,8 @@ def models(router: Router) -> list[ModelInfo]:
     return router.models()
 
 
-#: One request part per MRI sequence, plus the JSON request (contract v0.7).
-MAX_INFER_BYTES = len(SEQUENCES) * MAX_FILE_BYTES + 1_000_000
+#: One part per MRI sequence and per slide, plus the JSON request (contract v0.7).
+MAX_INFER_BYTES = len(SEQUENCES) * MAX_FILE_BYTES + MAX_SLIDES * MAX_SLIDE_BYTES + 1_000_000
 
 _INFER_BODY = {
     "requestBody": {
@@ -192,42 +194,59 @@ _INFER_BODY = {
 }
 
 
-async def _read_infer_request(http: Request) -> tuple[InferenceRequest, dict[str, bytes]]:
-    """The request as JSON, or as multipart with the MRI volumes attached."""
-    if int(http.headers.get("content-length") or 0) > MAX_INFER_BYTES:
-        raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "The request is too large")
-    files: dict[str, bytes] = {}
-    raw: str | bytes
-    if http.headers.get("content-type", "").startswith("multipart/form-data"):
-        async with http.form(
-            max_files=len(SEQUENCES), max_fields=1, max_part_size=1_000_000
-        ) as form:
-            field = form.get("request")
-            if not isinstance(field, str):
-                raise RequestValidationError([{"loc": ("body", "request"), "msg": "missing"}])
-            raw = field
-            for key, value in form.multi_items():
-                if key == "request":
-                    continue
-                if not isinstance(value, UploadFile):
-                    raise RequestValidationError([{"loc": ("body", key), "msg": "not a file"}])
-                files[key] = await value.read(MAX_FILE_BYTES + 1)
-    else:
-        raw = await http.body()
+def _parse_request(raw: str | bytes) -> InferenceRequest:
     try:
-        request = InferenceRequest.model_validate_json(raw)
+        return InferenceRequest.model_validate_json(raw)
     except ValidationError as err:
         raise RequestValidationError(err.errors()) from err
-    known = {i.storageKey for i in request.inputs.imaging}
-    if unknown := sorted(set(files) - known):
-        raise RequestValidationError(
-            [{"loc": ("body", unknown[0]), "msg": "file not listed in inputs.imaging"}]
-        )
+
+
+def _save_part(upload: UploadFile, target: Path, limit: int) -> None:
+    """Copies one uploaded file to disk, refusing it past its size limit."""
+    size = 0
+    with target.open("wb") as out:
+        while chunk := upload.file.read(1 << 20):
+            size += len(chunk)
+            if size > limit:
+                raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "A file is too large")
+            out.write(chunk)
+
+
+async def _read_infer_request(
+    http: Request, folder: Path
+) -> tuple[InferenceRequest, dict[str, Path]]:
+    """The request as JSON, or as multipart with the MRI volumes and slides attached;
+    each file is saved in `folder` for the length of the analysis."""
+    if int(http.headers.get("content-length") or 0) > MAX_INFER_BYTES:
+        raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "The request is too large")
+    if not http.headers.get("content-type", "").startswith("multipart/form-data"):
+        return _parse_request(await http.body()), {}
+    files: dict[str, Path] = {}
+    async with http.form(
+        max_files=len(SEQUENCES) + MAX_SLIDES, max_fields=1, max_part_size=1_000_000
+    ) as form:
+        field = form.get("request")
+        if not isinstance(field, str):
+            raise RequestValidationError([{"loc": ("body", "request"), "msg": "missing"}])
+        request = _parse_request(field)
+        limits = {i.storageKey: MAX_FILE_BYTES for i in request.inputs.imaging}
+        limits |= {s.storageKey: MAX_SLIDE_BYTES for s in request.inputs.histopathology}
+        for number, (key, value) in enumerate(form.multi_items()):
+            if key == "request":
+                continue
+            if not isinstance(value, UploadFile):
+                raise RequestValidationError([{"loc": ("body", key), "msg": "not a file"}])
+            if key not in limits:
+                raise RequestValidationError(
+                    [{"loc": ("body", key), "msg": "file not listed in the request's inputs"}]
+                )
+            files[key] = folder / f"part-{number}"
+            await run_in_threadpool(_save_part, value, files[key], limits[key])
     return request, files
 
 
 def _infer_one_at_a_time(
-    router: ModelRouter, request: InferenceRequest, files: dict[str, bytes]
+    router: ModelRouter, request: InferenceRequest, files: dict[str, Path]
 ) -> InferenceResult:
     with INFERENCE_LOCK:
         return router.infer(request, files)
@@ -240,7 +259,14 @@ def _infer_one_at_a_time(
     openapi_extra=_INFER_BODY,
 )
 async def infer(http: Request, router: Router) -> InferenceResult:
-    request, files = await _read_infer_request(http)
+    with tempfile.TemporaryDirectory(prefix="infer-") as folder:
+        request, files = await _read_infer_request(http, Path(folder))
+        return await _run(router, request, files)
+
+
+async def _run(
+    router: ModelRouter, request: InferenceRequest, files: dict[str, Path]
+) -> InferenceResult:
     try:
         # An exam keeps several cores busy for about a minute: off the event loop.
         return await run_in_threadpool(_infer_one_at_a_time, router, request, files)

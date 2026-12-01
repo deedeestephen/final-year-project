@@ -1539,3 +1539,57 @@ The owner added Model 4 from Kaggle (`model4_results_20261201_1214.zip`). It is 
 - **Not connected yet:** slides are not sent to the AI until their label images can be removed (R-1). The slide preparation (tile level, tissue selection, stain normalisation, how the five outputs give the grade) also needs the Model 4 notebook: guessing it would give wrong grades. The report says why under *Not used*.
 
 **Checks:** AI service 138 tests passed, 1 skipped; ruff and mypy strict clean.
+
+## 2026-12-01 (later): Model 4 grades slides in the AI service
+
+The owner added the Model 4 notebook (`model4-cnn.ipynb`). `app/research/histopathology.py` copies its slide preparation:
+- tifffile at level 1, white padding to whole 256 × 256 tiles;
+- tissue is where the darkest channel is below 220, and the 16 tiles with the most tissue are kept;
+- the notebook's Macenko normalisation, with its reference, for tiles with more than 10% tissue;
+- the same JPEG (quality 90) round trip as the training mosaics.
+
+Its decoding: the ISUP grade group is the number of outputs above 0.5, and the second output is the chance of grade group 2 or higher. The five fold models are averaged.
+
+- `ResearchHistopathology` grades up to 2 slides per analysis and reports the highest grade, with a note per slide and the cut-off from cross-validation. ISUP 0 is reported as "no cancer found on the 16 tiles with the most tissue". A slide with fewer than 2 tissue tiles is refused, as in the notebook's cleaning.
+- Uploaded parts are now saved to disk for the length of an analysis: MRI volumes up to 256 MB, slides up to 2 GB.
+- The best Model 4 (E2) averages its tiles, so there are no attention weights; the report says so.
+- Timing: about 43 s per slide for the five fold models, 11 s to load them once, 0.5 s to prepare a 40 MB slide.
+- Dependencies (research extra): tifffile, imagecodecs, Pillow; pip-audit clean.
+
+**Checks:** AI gate 143 tests passed, 1 skipped, coverage 91.6%. Synthetic pyramidal TIFFs test the level, the tiling order, the refusals, the averaging and decoding, the highest-grade rule and the multipart path. Still to do: the backend must remove slide label images before sending slides (R-1), and the check on real PANDA slides.
+
+## 2026-12-01 (later): Slides de-identified and sent to Model 4
+
+The backend now makes an AI copy of every slide at upload (`services/imaging/deidentify-slides.ts`), so slides can go to Model 4 (security-review R-1).
+
+- **What is removed:** the copy is changed in place, at the same length, in a temporary file, so a 2 GB slide is never held in memory.
+  - The label and macro pictures are set to zero. In Aperio files these are the pictures whose description names them, plus any untiled picture after the thumbnail (as OpenSlide reads them). In NDPI files it is the macro (SourceLens -1). In other TIFFs it is a picture named label, macro, barcode or overview, or an untiled picture after the first.
+  - Every tag not needed to decode the picture is removed and its value zeroed. This includes DateTime, Artist and Software; EXIF, GPS and XMP blocks; and the NDPI slide label, serial number and comments.
+  - An Aperio description keeps only its first word (which readers use to find the pyramid) and numeric scan values such as AppMag and MPP.
+- **Not sent, with the reason shown:** a slide whose structure cannot be read, or one over 2 GB. The slide stays available to clinicians, and the app shows *Not sent to the AI* on its card. Slides uploaded earlier have no copy and say so.
+- **Analysis:** the 2 newest de-identified slides are sent. A note says when older slides were left out, and when a slide sent is not marked as H&E (Model 4 learned only from H&E). When the job runs, every file (MRI volumes and slides) is copied to a temporary folder and streamed to the AI service with `openAsBlob`, instead of being read into memory. `AI_TIMEOUT_MS` is now 300,000 by default (maximum 900,000).
+- **Database:** `histopathology_specimens.deid_storage_key` and `ai_excluded_reason` (migration `20261201120000_slide_deidentified_copies`, additive).
+- **Checked with tifffile:** slides written the way scanners write them (an Aperio SVS with thumbnail, label and macro; a PANDA-like pyramid; a big-endian BigTIFF with SubIFD levels and an overview picture) were cleaned by the backend and read back by the AI service. The level-1 picture Model 4 uses is byte-identical, the label pictures are all zeros, none of the planted names, dates or barcodes remains, and tifffile still recognises the Aperio pyramid.
+
+- **Also fixed:**
+  - `npm audit` found a new critical advisory for `cross-spawn` (command injection on Windows, GHSA-ghv9-86vm-4v8m). `npm audit fix` moved it from 7.0.6 to 7.1.2, from the same maintainer with the same dependencies. It also gave small updates to development tools only: typescript-eslint 8.74, babel-plugin-istanbul and handlebars.
+  - The workflow tests now start the AI service with `AI_MODELS=mock`. On a PC with the trained models installed, the AI service ran them, and they rightly refused the synthetic files. The tests check the pipeline, not the models.
+  - The tests also poll a job twice a second instead of five times, so a slow analysis cannot use up the rate limit.
+
+**Checks:** all gates passed:
+- backend: 343 unit tests (5 new for slides, built byte by byte: Aperio, NDPI, big-endian BigTIFF with EXIF and XMP, broken files), 20 end-to-end tests, OpenAPI regenerated, npm audit clean;
+- database: 611 tests, 95.4% line coverage. They include the copy made at upload, a damaged slide, and the two newest slides sent with no identifier in the files.
+- workflows: 14 tests, including a labelled slide through the real AI service;
+- app: 310 tests, coverage 91.7%;
+- docs: the manual's code pictures, PDF and web page were rebuilt, and the database diagrams redrawn.
+
+## 2026-12-01 (evening): Model 3 without PI-RADS, all five models tested, API list
+
+The owner downloaded the two missing Model 3 files from Kaggle (`ann_nomri_final.keras`, `ann_nomri_preprocessing.joblib`).
+
+- **Installed:** pinned in `catalog.py` as loose files and installed with the rest (21 files; a second install is byte-identical). The pickle was opened only by the allow-list unpickler and written as JSON. The service's output equals the original `.keras` file run with the pickle's own fitted numbers. On the 1,500 PI-CAI exams it scores AUC 0.762 (0.714 in cross-validation). Model 5 now runs with all nine inputs.
+- **All five models tested** ([ai-model-test-report.md](ai-model-test-report.md)). A separate AI service in research mode was sent the backend's multipart requests: clinical values, a synthetic MRI exam and two synthetic slides de-identified by the backend. All five ran together (137.7 s with model loading); clinical-only requests answer in under 0.1 s. The full ANN scores AUC 0.891 on the 1,500 exams (public clinical sheet), 0.870 in cross-validation.
+- **Found: Model 5's saved file stopped training at 18 trees.** Notebook cell 25 used early stopping on a 15% hold-out; the folds used 183 trees. Its scores are squeezed (0.32–0.63 with MRI, 0.44–0.57 without), so both 92% cut-offs fall below every patient and the note would have called everyone "above". `catalog.FUSION_CUTOFFS_FIT = False` now drops the cut-off and says to compare patients by the score instead; a test recomputes the bands and the flag from the owner's table. With 183 trees and no early stopping, the scores spread from 0.02 to 0.93 and cross-validation gives the notebook's AUCs (0.870 and 0.737), so the owner gets one cell to re-save the model. `Fusion` now also loads a file without `best_iteration` (all trees).
+- **API list for Insomnia and Postman:** `2-api-gateway/api-endpoints.txt`, written by `npm run openapi:export` from the same running app as `openapi.json` (`src/gateway/api-list.ts`), and checked with it by `openapi:check`. It covers the 75 backend requests (who may call each one, from the route rules; path and query values; example JSON bodies; form-data fields; success codes), signing in with the demo accounts, the AI service's four requests, and the outside services the project calls.
+
+**Checks:** AI service 147 tests passed, 1 skipped (4 new: no cut-off for a squeezed file, a file without early stopping, the no-MRI ANN on the owner's exams, the bands and flag from the owner's table); ruff, format and mypy clean. Backend: `api-list.spec.ts` (5), openapi check.

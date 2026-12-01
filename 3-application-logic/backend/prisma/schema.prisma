@@ -367,6 +367,11 @@ model HistopathologySpecimen {
   uploadedById     String     @map("uploaded_by_id") @db.Uuid
   /// Client-generated id so a retried upload never creates a duplicate.
   clientUuid       String?    @unique @map("client_uuid") @db.Uuid
+  /// De-identified copy that Model 4 receives: label pictures blanked, identifying
+  /// tags removed (ADR-015). The original is never sent.
+  deidStorageKey   String?    @unique @map("deid_storage_key")
+  /// Why this slide is not sent to the AI, when no de-identified copy could be made.
+  aiExcludedReason String?    @map("ai_excluded_reason")
   createdAt        DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
 

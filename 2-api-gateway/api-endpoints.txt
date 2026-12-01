@@ -1,0 +1,808 @@
+PCa mHealth: every API, for testing in Insomnia or Postman
+==========================================================
+
+Generated from the code by `npm run openapi:export` (3-application-logic/backend),
+together with 2-api-gateway/openapi/openapi.json. Do not edit by hand: the quality
+gate fails when this file is out of date.
+
+Use synthetic (made-up) patients only. AI results are research output, not a
+diagnosis.
+
+------------------------------------------------------------------------------
+1. BEFORE YOU START
+------------------------------------------------------------------------------
+
+- Start the system (6-infrastructure/scripts/dev-up.ps1). The backend answers on
+  http://localhost:3000 and the AI service on http://127.0.0.1:8000.
+- Quickest: import every request at once instead of typing them.
+    Postman:  Import > Files > 2-api-gateway/openapi/openapi.json, or Import > Link
+              http://localhost:3000/api/docs/openapi.json while the backend runs.
+    Insomnia: Import > From File (the same file) or From URL (the same link).
+  A page to try requests in the browser: http://localhost:3000/api/docs
+  (development only).
+- Make an environment with three variables:
+    baseUrl = http://localhost:3000    accessToken = (empty)    refreshToken = (empty)
+- Headers: Content-Type: application/json for JSON bodies. File uploads use
+  form-data (the tool sets the header itself). Do not send "X-Client: web": with it
+  the refresh token goes into a browser cookie instead of the answer.
+- Errors always look like: { "error": { "status", "code", "message", "details",
+  "requestId" } }. 401 = no or expired token; 403 = this role may not do it;
+  429 = too many requests (wait a minute).
+
+------------------------------------------------------------------------------
+2. SIGN IN AND USE THE TOKEN
+------------------------------------------------------------------------------
+
+POST {{baseUrl}}/api/v1/auth/login
+  Body (JSON):
+    {
+      "email": "clinician@demo.pca-mhealth.test",
+      "password": "<the value of SEED_DEMO_PASSWORD in your .env>"
+    }
+  The answer holds "accessToken" and "refreshToken". In every other request,
+  open Auth, choose Bearer Token and enter {{accessToken}}.
+  Postman: to save the token by itself, put this in the login request's
+  Scripts > Post-response (Tests in older versions):
+    pm.environment.set("accessToken", pm.response.json().accessToken);
+    pm.environment.set("refreshToken", pm.response.json().refreshToken);
+  Insomnia: in Bearer Token, use Response > Body Attribute on the login request
+  with the path $.accessToken.
+
+The access token lasts 15 minutes by default ("expiresIn" in the answer gives the
+seconds; ACCESS_TOKEN_TTL_SEC changes it). Then:
+  POST {{baseUrl}}/api/v1/auth/refresh  with  { "refreshToken": "{{refreshToken}}" }
+
+Demo accounts (synthetic, made by `npm run db:seed`), all with the password in
+SEED_DEMO_PASSWORD in .env:
+  admin@demo.pca-mhealth.test        ADMIN
+  clinician@demo.pca-mhealth.test    CLINICIAN
+  pathologist@demo.pca-mhealth.test  PATHOLOGIST
+  patient@demo.pca-mhealth.test      PATIENT
+Under "Who" each request lists the roles that may call it (with the default
+permissions; an administrator can change them). Replace {id} and other {values}
+in a path with a real id from an earlier answer.
+
+------------------------------------------------------------------------------
+3. THE BACKEND API: 75 requests
+------------------------------------------------------------------------------
+
+Health checks (no sign-in) [health]
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+GET {{baseUrl}}/api/v1/health
+  Who: anyone, no token
+  Success: 200, no body (Process is alive)
+
+GET {{baseUrl}}/api/v1/health/ready
+  Who: anyone, no token
+  Success: 200, no body (All dependencies reachable)
+
+Sign-in, tokens and passwords [auth]
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+POST {{baseUrl}}/api/v1/auth/register
+  Who: anyone, no token
+  Note: stricter sign-in rate limit
+  Body (JSON):
+    {
+      "email": "patient@example.org",
+      "password": "<password>",
+      "displayName": "Mwamba B.",
+      "phone": "+260971234567",
+      "idDocumentType": "NRC",
+      "idNumber": "123456/78/1"
+    }
+  Body fields:
+    email: string, required
+    password: string, required - At least 12 characters; a passphrase is recommended
+    displayName: string, required
+    phone: string, required
+    idDocumentType: NRC | PASSPORT, required
+    idNumber: string, required - NRC (123456/78/1) or passport number (6-12 letters/digits)
+  Success: 201, RegisteredUserResponse (Patient account created)
+
+POST {{baseUrl}}/api/v1/auth/login
+  Who: anyone, no token
+  Note: stricter sign-in rate limit
+  Body (JSON):
+    {
+      "email": "<email>",
+      "password": "<password>"
+    }
+  Body fields:
+    email: string, required
+    password: string, required
+  Success: 200, LoginResponse (With header X-Client: web the refresh token is set as an HttpOnly cookie instead of returned)
+
+POST {{baseUrl}}/api/v1/auth/refresh
+  Who: anyone, no token
+  Body (JSON):
+    {
+      "refreshToken": "<refreshToken>"
+    }
+  Body fields:
+    refreshToken: string, optional - Required unless a web client sends the refresh cookie
+  Success: 200, SessionResponse (Web clients (X-Client: web) may omit the body; the HttpOnly cookie is used and rotated)
+
+POST {{baseUrl}}/api/v1/auth/logout
+  Who: any signed-in account (PATIENT, CLINICIAN, PATHOLOGIST, ADMIN)
+  Note: works before the first password change
+  Success: 204, no body (Session revoked)
+
+POST {{baseUrl}}/api/v1/auth/forgot-password
+  Who: anyone, no token
+  Note: stricter sign-in rate limit
+  Body (JSON):
+    {
+      "email": "<email>"
+    }
+  Body fields:
+    email: string, required
+  Success: 202, MessageResponse
+
+POST {{baseUrl}}/api/v1/auth/reset-password
+  Who: anyone, no token
+  Note: stricter sign-in rate limit
+  Body (JSON):
+    {
+      "token": "<token>",
+      "newPassword": "<newPassword>"
+    }
+  Body fields:
+    token: string, required
+    newPassword: string, required
+  Success: 204, no body (Password changed; all sessions signed out)
+
+POST {{baseUrl}}/api/v1/auth/change-password
+  Who: any signed-in account (PATIENT, CLINICIAN, PATHOLOGIST, ADMIN)
+  Note: works before the first password change
+  Body (JSON):
+    {
+      "currentPassword": "<currentPassword>",
+      "newPassword": "<newPassword>"
+    }
+  Body fields:
+    currentPassword: string, required
+    newPassword: string, required
+  Success: 204, no body (Password changed; other sessions signed out)
+
+User accounts [users]
+~~~~~~~~~~~~~~~~~~~~~
+
+GET {{baseUrl}}/api/v1/users/me
+  Who: any signed-in account (PATIENT, CLINICIAN, PATHOLOGIST, ADMIN)
+  Note: works before the first password change
+  Success: 200, UserView
+
+GET {{baseUrl}}/api/v1/users
+  Who: ADMIN (permission user:manage)
+  Query (optional unless marked):
+    q - Part of the email or name
+    role (PATIENT | CLINICIAN | PATHOLOGIST | ADMIN)
+    page (default 1)
+    pageSize (default 20)
+  Success: 200, UserPage
+
+POST {{baseUrl}}/api/v1/users
+  Who: ADMIN (permission role:manage + user:manage)
+  Body (JSON):
+    {
+      "email": "<email>",
+      "displayName": "<displayName>",
+      "roles": [
+        "PATIENT"
+      ]
+    }
+  Body fields:
+    email: string, required
+    displayName: string, required
+    roles: array, required
+    facilityId: string, optional - Required for clinicians and pathologists
+  Success: 201, CreatedUserResponse
+
+GET {{baseUrl}}/api/v1/users/{id}
+  Who: ADMIN (permission user:manage)
+  Path values:
+    id
+  Success: 200, UserView
+
+PATCH {{baseUrl}}/api/v1/users/{id}
+  Who: ADMIN (permission user:manage)
+  Path values:
+    id
+  Body (JSON):
+    {
+      "displayName": "<displayName>",
+      "status": "ACTIVE",
+      "roles": [
+        "PATIENT"
+      ],
+      "facilityId": "<facilityId>",
+      "unlock": false
+    }
+  Body fields:
+    displayName: string, optional
+    status: ACTIVE | DISABLED, optional
+    roles: array, optional - Requires role:manage
+    facilityId: string, optional
+    unlock: boolean, optional - Clear a sign-in lockout
+  Success: 200, UserView
+
+DELETE {{baseUrl}}/api/v1/users/{id}
+  Who: ADMIN (permission user:manage)
+  Path values:
+    id
+  Success: 204, no body (The account was deleted)
+
+POST {{baseUrl}}/api/v1/users/{id}/reset-password
+  Who: ADMIN (permission user:manage)
+  Path values:
+    id
+  Success: 200, TemporaryPasswordResponse
+
+Patients [patients]
+~~~~~~~~~~~~~~~~~~~
+
+GET {{baseUrl}}/api/v1/patients
+  Who: CLINICIAN, PATHOLOGIST (permission patient:read)
+  Query (optional unless marked):
+    nationalId - Exact match; formatting differences are ignored
+    mrn
+    page (default 1)
+    pageSize (default 20)
+  Success: 200, PatientPage
+
+POST {{baseUrl}}/api/v1/patients
+  Who: CLINICIAN (permission patient:create)
+  Body (JSON):
+    {
+      "givenName": "<givenName>",
+      "familyName": "<familyName>",
+      "nationalId": "123456/78/1",
+      "phone": "+260971234567",
+      "dateOfBirth": "1958-03-14",
+      "regionClass": "URBAN"
+    }
+  Body fields:
+    mrn: string, optional - Facility medical record number; generated when omitted
+    givenName: string, required
+    familyName: string, required
+    nationalId: string, optional - National Registration Card number
+    phone: string, optional
+    dateOfBirth: string (date), required
+    regionClass: URBAN | PERI_URBAN | RURAL, required
+    district: string, optional
+    clientUuid: string, optional - Client-generated id for offline-created records (idempotency)
+  Success: 201, PatientView
+  Success: 200, PatientView (Same clientUuid already registered (idempotent retry))
+
+GET {{baseUrl}}/api/v1/patients/me
+  Who: PATIENT (permission patient:read_self)
+  Success: 200, PatientView (The caller's own patient record)
+
+GET {{baseUrl}}/api/v1/patients/{id}
+  Who: CLINICIAN, PATHOLOGIST (permission patient:read)
+  Path values:
+    id
+  Success: 200, PatientView
+
+PATCH {{baseUrl}}/api/v1/patients/{id}
+  Who: CLINICIAN (permission patient:update)
+  Path values:
+    id
+  Body (JSON):
+    {
+      "version": 1
+    }
+  Body fields:
+    version: number, required - Version the client last saw (optimistic concurrency)
+    givenName: string, optional
+    familyName: string, optional
+    phone: string, optional
+    regionClass: URBAN | PERI_URBAN | RURAL, optional
+    district: string, optional
+    accountUserId: string, optional - Link the patient's own app account (a PATIENT user)
+  Success: 200, PatientView
+
+Screening records and consent [clinical]
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+GET {{baseUrl}}/api/v1/patients/me/consents
+  Who: PATIENT (permission consent:read_self)
+  Success: 200, list of ConsentView
+
+GET {{baseUrl}}/api/v1/patients/me/clinical-records
+  Who: PATIENT (permission clinical:read_self)
+  Success: 200, list of ClinicalRecordView (The caller's own screening history, newest first)
+
+POST {{baseUrl}}/api/v1/patients/me/consents/{consentId}/withdraw
+  Who: PATIENT (permission consent:withdraw_self)
+  Path values:
+    consentId
+  Success: 200, ConsentView
+
+GET {{baseUrl}}/api/v1/patients/{id}/clinical-records
+  Who: CLINICIAN, PATHOLOGIST (permission clinical:read)
+  Path values:
+    id
+  Success: 200, list of ClinicalRecordView (Patient history, newest first)
+
+POST {{baseUrl}}/api/v1/patients/{id}/clinical-records
+  Who: CLINICIAN (permission clinical:create)
+  Path values:
+    id
+  Body (JSON):
+    {
+      "encounterDate": "2026-09-20",
+      "psaNgMl": 6.8,
+      "dreFinding": "NORMAL"
+    }
+  Body fields:
+    encounterDate: string (date), required
+    psaNgMl: number, optional - Total PSA in ng/mL
+    freePsaNgMl: number, optional - Free PSA in ng/mL; must not exceed total PSA
+    dreFinding: NORMAL | ENLARGED_SMOOTH | NODULAR | INDURATED | NOT_PERFORMED, required
+    piradsScore: number, optional - PI-RADS v2.1 category, when imaging exists
+    prostateVolumeMl: number, optional - Prostate volume in mL
+    biopsyHistory: NONE | PRIOR_NEGATIVE | PRIOR_POSITIVE | UNKNOWN, optional
+    familyHistory: boolean, optional
+    symptoms: SymptomsDto, optional
+    notes: string, optional
+    clientUuid: string, optional - Client-generated id; resubmitting the same id returns the existing record
+  Success: 201, ClinicalRecordView
+  Success: 200, ClinicalRecordView (Same clientUuid already recorded (idempotent retry))
+
+GET {{baseUrl}}/api/v1/patients/{id}/consents
+  Who: CLINICIAN (permission consent:manage)
+  Path values:
+    id
+  Success: 200, list of ConsentView
+
+POST {{baseUrl}}/api/v1/patients/{id}/consents
+  Who: CLINICIAN (permission consent:manage)
+  Path values:
+    id
+  Body (JSON):
+    {
+      "type": "DATA_PROCESSING",
+      "method": "WRITTEN",
+      "consentTextVersion": "consent-v1.0-en"
+    }
+  Body fields:
+    type: DATA_PROCESSING | AI_ANALYSIS | RESEARCH_USE | EHR_SHARING, required
+    method: WRITTEN | VERBAL_WITNESSED | DIGITAL, required
+    consentTextVersion: string, required - Version of the consent text the patient agreed to
+  Success: 201, ConsentView
+
+POST {{baseUrl}}/api/v1/patients/{id}/consents/{consentId}/withdraw
+  Who: CLINICIAN (permission consent:manage)
+  Path values:
+    id
+    consentId
+  Success: 200, ConsentView
+
+GET {{baseUrl}}/api/v1/clinical-records/{id}
+  Who: CLINICIAN, PATHOLOGIST (permission clinical:read)
+  Path values:
+    id
+  Success: 200, ClinicalRecordView
+
+MRI, ultrasound and biopsy slides [imaging]
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+GET {{baseUrl}}/api/v1/patients/{id}/imaging
+  Who: CLINICIAN, PATHOLOGIST (permission imaging:read)
+  Path values:
+    id
+  Success: 200, list of ImagingStudyView
+
+POST {{baseUrl}}/api/v1/patients/{id}/imaging
+  Who: CLINICIAN, PATHOLOGIST (permission imaging:upload)
+  Path values:
+    id
+  Body (form-data: in Postman Body > form-data, in Insomnia Multipart; put the file last):
+    modality: MRI | TRUS | CT, required
+    clientUuid: string (uuid), optional - Client-generated id; a retry with the same id never duplicates
+    sequence: T2W | ADC | DWI_HBV, optional - Required for an MRI volume file (.mha, .nii, .nii.gz): T2W, ADC or DWI_HBV (high b-value DWI). Not allowed for other files.
+    file: file, required - DICOM for MRI and CT; DICOM, JPEG or PNG for TRUS; for the AI, an MRI exam as three volume files (MetaImage .mha or NIfTI .nii/.nii.gz). Send the other fields first.
+  Success: 201, ImagingStudyView
+  Success: 200, ImagingStudyView (Same clientUuid already uploaded (idempotent retry))
+
+GET {{baseUrl}}/api/v1/patients/{id}/histopathology
+  Who: CLINICIAN, PATHOLOGIST (permission histopathology:read)
+  Path values:
+    id
+  Success: 200, list of SpecimenView
+
+POST {{baseUrl}}/api/v1/patients/{id}/histopathology
+  Who: PATHOLOGIST (permission histopathology:submit)
+  Path values:
+    id
+  Body (form-data: in Postman Body > form-data, in Insomnia Multipart; put the file last):
+    format: SVS | TIFF | NDPI, optional
+    stain: string, optional
+    biopsyDate: string, optional - YYYY-MM-DD
+    clientUuid: string (uuid), optional
+    file: file, required - Whole-slide image (TIFF-based: SVS, TIFF, NDPI). Send the other fields first.
+  Success: 201, SpecimenView
+  Success: 200, SpecimenView (Same clientUuid already uploaded (idempotent retry))
+
+GET {{baseUrl}}/api/v1/imaging/{id}
+  Who: CLINICIAN, PATHOLOGIST (permission imaging:read)
+  Path values:
+    id
+  Success: 200, ImagingStudyView
+
+GET {{baseUrl}}/api/v1/imaging/{id}/content
+  Who: CLINICIAN, PATHOLOGIST (permission imaging:read)
+  Path values:
+    id
+  Success: 200, no body (The stored file, as a download)
+
+GET {{baseUrl}}/api/v1/histopathology/review-queue
+  Who: PATHOLOGIST (permission histopathology:review)
+  Success: 200, list of SpecimenView (Unreviewed slides in your facility, oldest first)
+
+GET {{baseUrl}}/api/v1/histopathology/{id}
+  Who: CLINICIAN, PATHOLOGIST (permission histopathology:read)
+  Path values:
+    id
+  Success: 200, SpecimenView
+
+GET {{baseUrl}}/api/v1/histopathology/{id}/content
+  Who: CLINICIAN, PATHOLOGIST (permission histopathology:read)
+  Path values:
+    id
+  Success: 200, no body (The stored slide, as a download)
+
+POST {{baseUrl}}/api/v1/histopathology/{id}/review
+  Who: PATHOLOGIST (permission histopathology:review)
+  Path values:
+    id
+  Body (JSON):
+    {
+      "gleasonPrimary": 3,
+      "gleasonSecondary": 3
+    }
+  Body fields:
+    gleasonPrimary: number, required - Most common Gleason pattern
+    gleasonSecondary: number, required - Second most common pattern
+  Success: 200, SpecimenView (Gleason patterns saved; the ISUP grade group is computed)
+
+AI analysis, explanations and model accuracy [ai]
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+GET {{baseUrl}}/api/v1/patients/{id}/ai-jobs
+  Who: CLINICIAN, PATHOLOGIST (permission ai:read)
+  Path values:
+    id
+  Success: 200, list of AiJobView (Newest first, no reports)
+
+POST {{baseUrl}}/api/v1/patients/{id}/ai-jobs
+  Who: CLINICIAN, PATHOLOGIST (permission ai:request)
+  Path values:
+    id
+  Success: 202, AiJobView (Queued; poll GET /ai-jobs/{id} for the result)
+
+GET {{baseUrl}}/api/v1/ai-jobs
+  Who: CLINICIAN, PATHOLOGIST (permission ai:read)
+  Success: 200, list of AiJobView (Recent analyses in your facility, newest first (no reports))
+
+GET {{baseUrl}}/api/v1/ai-jobs/{id}
+  Who: CLINICIAN, PATHOLOGIST (permission ai:read)
+  Path values:
+    id
+  Success: 200, AiJobView (Includes the report once the job has succeeded)
+
+GET {{baseUrl}}/api/v1/ai-jobs/{id}/explanations
+  Who: CLINICIAN, PATHOLOGIST (permission ai:read)
+  Path values:
+    id
+  Success: 200, list of ExplanationView (One per module that ran: an image, SHAP values, or the reason there is none)
+
+GET {{baseUrl}}/api/v1/ai/models
+  Who: CLINICIAN, PATHOLOGIST, ADMIN (permission ai:models:read)
+  Success: 200, list of AiModelView (The model registry; MOCK models are development placeholders)
+
+GET {{baseUrl}}/api/v1/ai/models/{id}/evaluation
+  Who: CLINICIAN, PATHOLOGIST, ADMIN (permission ai:models:read)
+  Path values:
+    id
+  Success: 200, EvaluationView (Stored evaluation and fairness figures, or "Evaluation data not yet available.")
+
+GET {{baseUrl}}/api/v1/explanations/{id}/content
+  Who: CLINICIAN, PATHOLOGIST (permission ai:read)
+  Path values:
+    id
+  Success: 200, no body (The explanation image (e.g. Grad-CAM))
+
+Chatbot [chat]
+~~~~~~~~~~~~~~
+
+GET {{baseUrl}}/api/v1/chat/conversations
+  What: The caller's own conversations, newest first
+  Who: PATIENT, CLINICIAN (permission chatbot:use)
+  Query (optional unless marked):
+    page (default 1)
+    pageSize (default 20)
+  Success: 200, ConversationPage
+
+POST {{baseUrl}}/api/v1/chat/conversations
+  What: Start a conversation (the audience comes from the role)
+  Who: PATIENT, CLINICIAN (permission chatbot:use)
+  Body (JSON):
+    {
+      "language": "en"
+    }
+  Body fields:
+    language: en | bem | nya, optional - bem and nya only once human-verified content exists
+  Success: 201, ConversationView
+
+GET {{baseUrl}}/api/v1/chat/conversations/{id}
+  Who: PATIENT, CLINICIAN (permission chatbot:use)
+  Path values:
+    id
+  Success: 200, ConversationView
+
+DELETE {{baseUrl}}/api/v1/chat/conversations/{id}
+  Who: PATIENT, CLINICIAN (permission chatbot:use)
+  Path values:
+    id
+  Success: 204, no body
+
+POST {{baseUrl}}/api/v1/chat/conversations/{id}/messages
+  What: Ask a question: an answer quoted from reviewed sources, or urgent-care guidance, a polite refusal, or "no reviewed information"
+  Who: PATIENT, CLINICIAN (permission chatbot:use)
+  Path values:
+    id
+  Body (JSON):
+    {
+      "text": "<text>"
+    }
+  Body fields:
+    text: string, required
+  Success: 200, AskResponse
+
+Notifications and push devices [notifications]
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+GET {{baseUrl}}/api/v1/notifications
+  Who: PATIENT, CLINICIAN, PATHOLOGIST, ADMIN (permission notification:read)
+  Query (optional unless marked):
+    unreadOnly (default false)
+    page (default 1)
+    pageSize (default 20)
+  Success: 200, NotificationPage
+
+POST {{baseUrl}}/api/v1/notifications/read-all
+  Who: PATIENT, CLINICIAN, PATHOLOGIST, ADMIN (permission notification:read)
+  Success: 200, MarkedReadResponse
+
+POST {{baseUrl}}/api/v1/notifications/{id}/read
+  Who: PATIENT, CLINICIAN, PATHOLOGIST, ADMIN (permission notification:read)
+  Path values:
+    id
+  Success: 200, NotificationView
+
+POST {{baseUrl}}/api/v1/notifications/devices
+  Who: PATIENT, CLINICIAN, PATHOLOGIST, ADMIN (permission notification:read)
+  Body (JSON):
+    {
+      "token": "<token>",
+      "platform": "android"
+    }
+  Body fields:
+    token: string, required - The app's Firebase Cloud Messaging registration token
+    platform: android | ios, required
+  Success: 201, PushDeviceView
+
+DELETE {{baseUrl}}/api/v1/notifications/devices/{id}
+  Who: PATIENT, CLINICIAN, PATHOLOGIST, ADMIN (permission notification:read)
+  Path values:
+    id
+  Success: 204, no body
+
+Offline sync (phone app) [sync]
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+POST {{baseUrl}}/api/v1/sync
+  Who: CLINICIAN, PATHOLOGIST (permission sync:write)
+  Body (JSON):
+    {
+      "deviceId": "<deviceId>",
+      "operations": [
+        {
+          "idempotencyKey": "00000000-0000-4000-8000-000000000001",
+          "entityType": "patient",
+          "operation": "CREATE",
+          "clientTimestamp": "2026-09-20T10:00:00.000Z",
+          "payload": {}
+        }
+      ]
+    }
+  Body fields:
+    deviceId: string, required - Stable id of this app installation
+    operations: array, required
+  Success: 200, SyncBatchResponse (One result per operation, in order: APPLIED, CONFLICT (with the server copy) or REJECTED (permanent; fix and resubmit with a new key). Retrying a key returns the stored result.)
+
+GET {{baseUrl}}/api/v1/sync/changes
+  Who: CLINICIAN, PATHOLOGIST (permission clinical:read + patient:read)
+  Query (optional unless marked):
+    cursor - Opaque cursor from the previous response
+    limit (default 200)
+  Success: 200, SyncChangesResponse
+
+FHIR export and SmartCare Pro [fhir]
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+GET {{baseUrl}}/api/v1/fhir/export/summary
+  What: What an export would contain, without exporting anything
+  Who: ADMIN (permission fhir:export)
+  Query (optional unless marked):
+    purpose [required] (RESEARCH | NATIONAL_EHR) - RESEARCH includes patients with research-use consent; NATIONAL_EHR (SmartCare Pro) includes patients with EHR-sharing consent.
+    facilityId - Only this facility (default: all facilities)
+  Success: 200, FhirExportSummaryView
+
+POST {{baseUrl}}/api/v1/fhir/export
+  What: Download a de-identified FHIR R4 Bundle (type collection)
+  Who: ADMIN (permission fhir:export)
+  Body (JSON):
+    {
+      "purpose": "RESEARCH"
+    }
+  Body fields:
+    purpose: RESEARCH | NATIONAL_EHR, required - RESEARCH includes patients with research-use consent; NATIONAL_EHR (SmartCare Pro) includes patients with EHR-sharing consent.
+    facilityId: string (uuid), optional - Only this facility (default: all facilities)
+  Success: 200, object (FHIR R4 Bundle)
+
+POST {{baseUrl}}/api/v1/fhir/export/push
+  What: Send the national-EHR export to SmartCare Pro
+  Who: ADMIN (permission fhir:export)
+  Body (JSON):
+    {
+      "facilityId": "00000000-0000-4000-8000-000000000001"
+    }
+  Body fields:
+    facilityId: string (uuid), optional - Only this facility (default: all facilities)
+  Success: 200, FhirPushResultView
+
+Administration [admin]
+~~~~~~~~~~~~~~~~~~~~~~
+
+GET {{baseUrl}}/api/v1/admin/audit-logs
+  What: Read the audit log, newest first (audited)
+  Who: ADMIN (permission audit:read)
+  Query (optional unless marked):
+    action - Actions starting with this text, e.g. "fhir." or "auth.login"
+    outcome (SUCCESS | DENIED | FAILURE)
+    actorUserId - Who did it
+    from - From (inclusive)
+    to - Until (exclusive)
+    page (default 1)
+    pageSize (default 50)
+  Success: 200, AuditLogPage
+
+GET {{baseUrl}}/api/v1/admin/audit-logs/verify
+  What: Check that the hash chain is unbroken (nothing changed or removed)
+  Who: ADMIN (permission audit:read)
+  Success: 200, AuditChainView
+
+GET {{baseUrl}}/api/v1/admin/activity
+  What: Activity in the phone app and the admin website: counts, days, sync health, recent phone actions
+  Who: ADMIN (permission audit:read)
+  Query (optional unless marked):
+    days (1 | 7 | 30 | 90) (default 7) - Days back from now (1 = the last 24 hours)
+  Success: 200, ActivityView
+
+GET {{baseUrl}}/api/v1/admin/permissions
+  Who: ADMIN (permission user:manage)
+  Success: 200, list of PermissionInfo
+
+GET {{baseUrl}}/api/v1/admin/roles
+  Who: ADMIN (permission user:manage)
+  Success: 200, list of RoleView
+
+PUT {{baseUrl}}/api/v1/admin/roles/{name}/permissions
+  Who: ADMIN (permission role:manage)
+  Path values:
+    name
+  Body (JSON):
+    {
+      "permissions": [
+        "<permissions>"
+      ]
+    }
+  Body fields:
+    permissions: array, required
+  Success: 200, RoleView (Replaces the role's permissions. Takes effect on the next request of every user with the role.)
+
+POST {{baseUrl}}/api/v1/admin/roles/{name}/reset
+  Who: ADMIN (permission role:manage)
+  Path values:
+    name
+  Success: 200, RoleView
+
+GET {{baseUrl}}/api/v1/admin/facilities
+  Who: ADMIN (permission user:manage)
+  Success: 200, list of FacilityView
+
+GET {{baseUrl}}/api/v1/admin/patient-accounts
+  Who: ADMIN (permission patient_account:link)
+  Query (optional unless marked):
+    status (unlinked | linked | all) (default "all")
+    page (default 1)
+    pageSize (default 20)
+  Success: 200, PatientAccountPage
+
+POST {{baseUrl}}/api/v1/admin/patient-accounts/{userId}/match
+  Who: ADMIN (permission patient_account:link)
+  Path values:
+    userId
+  Success: 200, RecordMatchView (The clinic record with the same NRC (record number and facility only))
+
+POST {{baseUrl}}/api/v1/admin/patient-accounts/{userId}/link
+  Who: ADMIN (permission patient_account:link)
+  Path values:
+    userId
+  Success: 200, PatientAccountView
+
+POST {{baseUrl}}/api/v1/admin/patient-accounts/{userId}/unlink
+  Who: ADMIN (permission patient_account:link)
+  Path values:
+    userId
+  Success: 200, PatientAccountView
+
+------------------------------------------------------------------------------
+4. THE AI SERVICE (normally called only by the backend)
+------------------------------------------------------------------------------
+
+You can test it directly. Base address: http://127.0.0.1:8000. Every request
+except /v1/health needs the header
+  Authorization: Bearer <the value of AI_SERVICE_TOKEN in your .env>
+Its own page to try requests: http://127.0.0.1:8000/docs (import
+http://127.0.0.1:8000/openapi.json into Postman or Insomnia the same way).
+
+GET http://127.0.0.1:8000/v1/health
+  Who: anyone. Shows "mode": "research-model" when the trained models are used.
+
+GET http://127.0.0.1:8000/v1/models
+  The models and versions in use.
+
+POST http://127.0.0.1:8000/v1/infer
+  Clinical values only (Models 3 and 5; answers at once):
+    {
+      "jobId": "00000000-0000-4000-8000-000000000001",
+      "patientRef": "p_test_01",
+      "inputs": {
+        "clinical": { "ageYears": 62, "psaNgMl": 5.5, "prostateVolumeMl": 40 }
+      }
+    }
+  Add "piradsScore": 4 to clinical to use the ANN with PI-RADS too.
+  With MRI volumes or slides (Models 1, 2 and 4) send form-data instead:
+    request: the JSON above as text, with inputs.imaging =
+      [ { "storageKey": "imaging-deid/t2w.mha", "modality": "MRI", "sequence": "T2W" },
+        ... "ADC" ..., ... "DWI_HBV" ... ]
+      and/or inputs.histopathology = [ { "storageKey": "slides-deid/a.tiff", "stain": "H&E" } ]
+    then one file field per file, named exactly as its storageKey
+    (for example a field called imaging-deid/t2w.mha holding the T2W .mha file).
+  An MRI exam takes about 1 minute and each slide about 45 seconds: set the
+  tool's request timeout to 5 minutes.
+
+POST http://127.0.0.1:8000/v1/chat/answer
+    { "question": "What is a PSA test?", "audience": "patient", "language": "en" }
+  audience: patient | clinician. Answers come from reviewed passages.
+
+------------------------------------------------------------------------------
+5. OUTSIDE SERVICES THE PROJECT CALLS (not for testing by hand)
+------------------------------------------------------------------------------
+
+These need secret keys from .env and some cost money, so test them only through
+the app.
+- Anthropic Claude Messages API, https://api.anthropic.com/v1/messages: the AI
+  service words chatbot answers from the reviewed passages when
+  ANTHROPIC_API_KEY is set. Paid per use.
+- Firebase Cloud Messaging HTTP v1, https://fcm.googleapis.com (signed in through
+  https://oauth2.googleapis.com/token): push notifications to phones; needs
+  FCM_SERVICE_ACCOUNT_FILE.
+- SmartCare Pro FHIR R4 at SMARTCARE_FHIR_URL: the national-EHR export. For
+  testing, run the stand-in with `npm run smartcare:mock` in the backend.

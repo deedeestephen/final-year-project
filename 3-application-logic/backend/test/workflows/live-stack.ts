@@ -196,6 +196,10 @@ export async function startLiveStack(
       env: {
         ...process.env,
         AI_SERVICE_TOKEN: aiToken,
+        // The labelled practice models, even on a PC with the owner's trained
+        // models installed: the workflows check the pipeline, not the models'
+        // answers, and research models refuse synthetic files (ADR-015).
+        AI_MODELS: 'mock',
         // Claude costs money and varies: off unless LIVE_CLAUDE=1 (ADR-010).
         ANTHROPIC_API_KEY:
           process.env.LIVE_CLAUDE === '1'

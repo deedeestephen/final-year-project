@@ -33,6 +33,11 @@ research = [
     "SimpleITK>=2.5",
     "scipy>=1.14",
     "scikit-learn>=1.6",
+    # Model 4: reading biopsy slides (tifffile with imagecodecs for their JPEG tiles) and
+    # the notebook's JPEG round trip of the tiles (Pillow).
+    "tifffile>=2026.11",
+    "imagecodecs>=2026.11",
+    "Pillow>=12",
 ]
 dev = [
     "pytest>=8",

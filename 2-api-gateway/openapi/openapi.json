@@ -5699,6 +5699,15 @@
             "type": "string",
             "format": "uuid"
           },
+          "aiReady": {
+            "type": "boolean",
+            "description": "True when a de-identified copy exists (label pictures blanked), so Model 4 can grade the slide"
+          },
+          "aiExcludedReason": {
+            "type": "string",
+            "nullable": true,
+            "description": "Why the slide is not sent to the AI, in plain words"
+          },
           "createdAt": {
             "type": "string"
           }
@@ -5711,6 +5720,7 @@
           "sha256",
           "status",
           "uploadedById",
+          "aiReady",
           "createdAt"
         ]
       },

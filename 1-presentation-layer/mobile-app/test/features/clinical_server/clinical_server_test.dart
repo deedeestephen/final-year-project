@@ -67,8 +67,8 @@ void main() {
               },
             ],
             'inputNotes': [
-              '1 slide was not sent: whole-slide images can carry a photo '
-                  'of the slide label.',
+              'Slide from 2026-09-01: the slide file is damaged or '
+                  'incomplete.',
             ],
           },
   };
@@ -289,6 +289,32 @@ void main() {
     );
   });
 
+  testWidgets('a slide that cannot be de-identified says it is not sent to '
+      'the AI (ADR-015)', (tester) async {
+    backend.on(
+      'GET $patientPath/histopathology',
+      const FakeResponse(200, [
+        {
+          'id': 'slide-9',
+          'patientId': 'srv-p1',
+          'format': 'SVS',
+          'stain': 'H&E',
+          'createdAt': '2026-09-24T09:00:00Z',
+          'aiReady': false,
+          'aiExcludedReason':
+              'Not sent to the AI: the slide file is damaged or incomplete.',
+        },
+      ]),
+    );
+    await signIn(tester);
+    await openPatient(tester);
+    await tester.tapKey('patient.imaging');
+
+    expect(find.byKey(const Key('slide.slide-9')), findsOneWidget);
+    expect(find.byKey(const Key('slide.notForAi.slide-9')), findsOneWidget);
+    expect(find.textContaining('damaged or incomplete'), findsOneWidget);
+  });
+
   testWidgets('an MRI volume needs its sequence, which goes with the upload '
       '(ADR-015)', (tester) async {
     final file = File('${scratch.path}/synthetic-t2w.mha')
@@ -505,7 +531,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Files not sent to the AI'), findsOneWidget);
-    expect(find.textContaining('1 slide was not sent'), findsOneWidget);
+    expect(find.textContaining('Slide from 2026-09-01'), findsOneWidget);
     await tester.reveal('ai.report.evaluation');
     expect(
       find.text('No heatmap: the MRI model did not run for this patient.'),

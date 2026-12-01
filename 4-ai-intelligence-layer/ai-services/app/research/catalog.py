@@ -104,6 +104,22 @@ SOURCES: tuple[Source, ...] = (
         "ann_preprocessing.json",
         "preprocessing-json",
     ),
+    # Model 3 without PI-RADS (age, PSA, PSA density, volume), for patients without MRI and
+    # as the fusion's `ann_prob_nomri`. Trained on the whole table with the same settings as
+    # the full ANN by a cell added to the notebook, and downloaded loose on 2026-12-01.
+    Source(
+        "",
+        "ann_nomri_final.keras",
+        "f38a6c987c8497fc81ea15633aba37c2a25ecc1b1593b4900d3d79c1d2a60d29",
+        "ann_nomri.keras",
+    ),
+    Source(
+        "",
+        "ann_nomri_preprocessing.joblib",
+        "435757ad7002c1a39c3f5a55149ce4490461fe9c4a94816b5c63c9c03e84d3d8",
+        "ann_nomri_preprocessing.json",
+        "preprocessing-json",
+    ),
     # Model 5: XGBoost's own JSON format (no pickle).
     Source(
         _M5,
@@ -194,6 +210,10 @@ INSTALLED: dict[str, str] = {
     "resnet50_fold4.keras": "bf07b2c093a40ce9f70d6c961e3f92e5778296152ccb9563f8d9a9f4728cc651",
     "ann.keras": "989ccee2330439a0bb9afa97ecd713bb6d38f67c64238d33dc943b1e46c89550",
     "ann_preprocessing.json": "e2cc98e6c38292a175c5101e3eca9e3641ecf42fe0c5614f72c2de1d34c0666c",
+    "ann_nomri.keras": "f38a6c987c8497fc81ea15633aba37c2a25ecc1b1593b4900d3d79c1d2a60d29",
+    "ann_nomri_preprocessing.json": (
+        "138c36ece50952c2774dfb2544fc1970bb034723dc19308cac655f9a5e3301fa"
+    ),
     "xgb_fusion.json": "64a422db8391114d620191d42327792d7ad5f3ef02973ec18c1f73c5a6d7d068",
     # Copied as they are, so the same sums as the sources.
     "mil_fold0.keras": "9e2fd46154581b25e45dd60075e7a83a77112d0ece499aa91c433679e6381656",
@@ -207,10 +227,23 @@ INSTALLED: dict[str, str] = {
 VERSIONS: dict[str, str] = {
     "unet_segmentation": "picai-2026-11-18-e5",
     "resnet50_imaging": "picai-2026-11-19-e1",
+    # The no-MRI ANN file was saved on 2026-12-01 from the same notebook and settings; its
+    # cross-validation figures are already in this version's evaluation (`withoutMri`).
     "ann_clinical": "picai-2026-11-18-e5",
     "xgboost_fusion": "picai-2026-11-19-e2",
     "patch_cnn_mil_histopathology": "panda-2026-12-01-e2",
 }
+
+#: Whether the cross-validation cut-offs (fusion.THRESHOLD_*) fit the installed fusion
+#: file. The file of 2026-11-19 stopped training at 18 trees, because the final fit
+#: kept 15% of the exams aside for early stopping; the cross-validation folds used about
+#: 183. Its scores are squeezed into the bands below (lowest and highest score of the
+#: 1,500 training exams) and both cut-offs fall below every score, so a comparison with
+#: them would call every patient "above". Re-check both whenever the file changes:
+#: test_research recomputes them from fusion_table.csv.
+FUSION_CUTOFFS_FIT = False
+FUSION_TRAINING_BANDS = {"with_mri": (0.318, 0.626), "without_mri": (0.442, 0.570)}
+FUSION_CV_TREES = 183
 
 FOLDS = 5
 GLAND_MODEL = "gland_unet.keras"

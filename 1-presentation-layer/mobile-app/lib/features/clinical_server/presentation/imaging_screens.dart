@@ -151,6 +151,7 @@ class _ImagingList extends ConsumerWidget {
                 : [
                     for (final s in list)
                       ClinicalCard(
+                        key: Key('slide.${s.id}'),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -166,6 +167,17 @@ class _ImagingList extends ConsumerWidget {
                                   : 'Waiting for a pathologist',
                             ),
                             LabelledValue('Added', formatDate(s.createdAt)),
+                            if (!s.aiReady)
+                              Padding(
+                                padding: const EdgeInsets.only(
+                                  top: AppSizes.xs,
+                                ),
+                                child: Text(
+                                  s.aiExcludedReason ?? 'Not sent to the AI.',
+                                  key: Key('slide.notForAi.${s.id}'),
+                                  style: theme.textTheme.bodyMedium,
+                                ),
+                              ),
                           ],
                         ),
                       ),

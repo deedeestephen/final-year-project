@@ -7,8 +7,10 @@ import { FieldCrypto } from '../../src/persistence/crypto/field-crypto';
 import { exportId } from '../../src/services/fhir/deidentify';
 import {
   SYNTHETIC_DICOM_IDENTIFIERS,
+  SYNTHETIC_SLIDE_IDENTIFIERS,
   makeNotAnImage,
   makeSyntheticDicom,
+  makeSyntheticSlide,
   makeSyntheticTiff,
 } from '../fixtures/synthetic-files';
 import {
@@ -64,7 +66,7 @@ async function waitForJob(
   token: string,
   jobId: string,
 ): Promise<Record<string, unknown>> {
-  for (let i = 0; i < 150; i++) {
+  for (let i = 0; i < 60; i++) {
     const res = await api()
       .get(`/api/v1/ai-jobs/${jobId}`)
       .set(as(token))
@@ -73,7 +75,8 @@ async function waitForJob(
     if (!['QUEUED', 'RUNNING'].includes(job.status)) {
       return res.body as Record<string, unknown>;
     }
-    await new Promise((r) => setTimeout(r, 200));
+    // Two polls a second, so a slow analysis cannot use up the rate limit.
+    await new Promise((r) => setTimeout(r, 500));
   }
   throw new Error('The AI job did not finish in 30 seconds');
 }
@@ -536,7 +539,16 @@ describe('the whole system, end to end (Phase 16)', () => {
       expect((twice.body as ErrorBody).error.code).toBe('ALREADY_REVIEWED');
     });
 
-    it('holds the slide back from the AI and says why', async () => {
+    it('sends the slide to the AI only as a copy with its label blanked (ADR-015)', async () => {
+      // A slide whose tags and label picture name a (made-up) person.
+      const upload = await api()
+        .post(`/api/v1/patients/${w3.patientId}/histopathology`)
+        .set(as(pathologistToken))
+        .field('format', 'TIFF')
+        .field('stain', 'H&E')
+        .attach('file', makeSyntheticSlide(), 'labelled.tif')
+        .expect(201);
+      expect(upload.body).toMatchObject({ aiReady: true });
       const queued = await api()
         .post(`/api/v1/patients/${w3.patientId}/ai-jobs`)
         .set(as(clinicianToken))
@@ -545,9 +557,28 @@ describe('the whole system, end to end (Phase 16)', () => {
         clinicianToken,
         (queued.body as { id: string }).id,
       );
-      expect((job.report as { inputNotes: string[] }).inputNotes).toEqual([
-        expect.stringContaining('1 slide was not sent') as string,
-      ]);
+      expect(job.status).toBe('SUCCEEDED');
+      const report = job.report as {
+        inputNotes: string[];
+        outputs: { modulesUsed: string[] };
+      };
+      // Both slides went to the real AI service, as multipart parts.
+      expect(report.outputs.modulesUsed).toContain(
+        'patch_cnn_mil_histopathology',
+      );
+      expect(report.inputNotes).toEqual([]);
+      const sent = (
+        await prisma.aiJob.findUniqueOrThrow({
+          where: { id: (queued.body as { id: string }).id },
+        })
+      ).inputs as { inputs: { histopathology: { storageKey: string }[] } };
+      expect(sent.inputs.histopathology).toHaveLength(2);
+      for (const s of sent.inputs.histopathology) {
+        expect(s.storageKey).toMatch(/^slides-deid\//);
+      }
+      expect(JSON.stringify(sent)).not.toContain(
+        SYNTHETIC_SLIDE_IDENTIFIERS.artist,
+      );
     });
   });
 

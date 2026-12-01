@@ -14,7 +14,12 @@ import type {
 } from '@prisma/client';
 import { Prisma } from '@prisma/client';
 import type { Request } from 'express';
+import { createReadStream, createWriteStream } from 'node:fs';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import {
   VOLUME_KINDS,
   type FileKind,
@@ -53,6 +58,11 @@ import {
   VolumeError,
   type CleanVolume,
 } from './deidentify-volumes';
+import {
+  deidentifySlideFile,
+  MAX_AI_SLIDE_BYTES,
+  SlideError,
+} from './deidentify-slides';
 import {
   IMAGING_MODALITIES,
   MRI_SEQUENCES,
@@ -153,6 +163,11 @@ export function toSpecimenView(s: HistopathologySpecimen): SpecimenView {
     isupGradeGroup: s.isupGradeGroup,
     reviewedAt: s.reviewedAt?.toISOString() ?? null,
     uploadedById: s.uploadedById,
+    aiReady: s.deidStorageKey !== null,
+    aiExcludedReason:
+      s.deidStorageKey !== null
+        ? null
+        : (s.aiExcludedReason ?? NOT_DEIDENTIFIED_YET),
     createdAt: s.createdAt.toISOString(),
   };
 }
@@ -460,6 +475,45 @@ export class ImagingService {
     }
   }
 
+  /**
+   * The de-identified copy of a slide that Model 4 may receive (ADR-015): label
+   * and macro pictures blanked, identifying tags removed. The slide is copied to a
+   * temporary file and changed there in place, so a large slide is never held in
+   * memory. When that is not possible the slide is kept for clinicians but never
+   * sent to the AI, with the reason recorded.
+   */
+  private async makeSlideCopy(key: string, sizeBytes: number): Promise<AiCopy> {
+    const excluded = (reason: string): AiCopy => ({
+      key: null,
+      excludedReason: `Not sent to the AI: ${reason}.`,
+      changed: [],
+    });
+    if (sizeBytes > MAX_AI_SLIDE_BYTES) {
+      return excluded('the slide is larger than the 2 GB the AI accepts');
+    }
+    const folder = await mkdtemp(join(tmpdir(), 'slide-deid-'));
+    try {
+      const path = join(folder, 'slide');
+      await pipeline(await this.storage.get(key), createWriteStream(path));
+      const { removed } = await deidentifySlideFile(path);
+      const copyKey = generateObjectKey(
+        'slides-deid',
+        key.slice(key.lastIndexOf('.')),
+      );
+      await this.storage.put(copyKey, createReadStream(path), {
+        contentType: 'image/tiff',
+      });
+      return { key: copyKey, excludedReason: null, changed: removed };
+    } catch (err) {
+      if (!(err instanceof SlideError)) throw err;
+      return excluded(
+        `${err.message.charAt(0).toLowerCase()}${err.message.slice(1)}`,
+      );
+    } finally {
+      await rm(folder, { recursive: true, force: true });
+    }
+  }
+
   async listImaging(
     patientId: string,
     user: AuthenticatedUser,
@@ -578,12 +632,17 @@ export class ImagingService {
     }
     const { format, stain, biopsyDate, clientUuid, key } = form;
 
+    let aiCopy: AiCopy | undefined;
     try {
+      aiCopy = await this.makeSlideCopy(key, upload.sizeBytes);
+      const copy = aiCopy;
       const specimen = await this.prisma.$transaction(async (tx) => {
         const created = await tx.histopathologySpecimen.create({
           data: {
             patientId: patient.id,
             storageKey: key,
+            deidStorageKey: copy.key,
+            aiExcludedReason: copy.excludedReason,
             sha256: upload.sha256,
             sizeBytes: BigInt(upload.sizeBytes),
             format,
@@ -606,6 +665,9 @@ export class ImagingService {
               patientId: patient.id,
               format,
               sizeBytes: upload.sizeBytes,
+              // What was removed for the AI copy (names, never values).
+              deidentified: copy.changed,
+              aiExcludedReason: copy.excludedReason,
             },
             ...ctx,
           },
@@ -616,6 +678,9 @@ export class ImagingService {
       return { specimen: toSpecimenView(specimen), created: true };
     } catch (err) {
       await this.storage.delete(key).catch(() => undefined);
+      if (aiCopy?.key) {
+        await this.storage.delete(aiCopy.key).catch(() => undefined);
+      }
       if (clientUuid && isUniqueViolation(err)) {
         const first = await this.prisma.histopathologySpecimen.findUnique({
           where: { clientUuid },

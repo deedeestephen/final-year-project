@@ -3,6 +3,7 @@ records why the others were skipped, and fuses the module probabilities."""
 
 import os
 from collections.abc import Mapping, Sequence
+from pathlib import Path
 
 from app.contract import (
     MOCK_DISCLAIMER,
@@ -50,7 +51,7 @@ class ModelRouter:
         return [m.info for m in [*self._modules, self._fusion] if m.info.version != "not-connected"]
 
     def infer(
-        self, request: InferenceRequest, files: Mapping[str, bytes] | None = None
+        self, request: InferenceRequest, files: Mapping[str, Path] | None = None
     ) -> InferenceResult:
         context = InferenceContext(files=files or {})
         used: list[ModelProvider] = []
@@ -156,6 +157,7 @@ def research_router() -> ModelRouter:
     """The owner's trained models (ADR-015). Model 4 (histopathology) was not trained."""
     from app.research.providers import (
         ResearchAnnClinical,
+        ResearchHistopathology,
         ResearchModels,
         ResearchResNet50Imaging,
         ResearchUNetSegmentation,
@@ -170,13 +172,19 @@ def research_router() -> ModelRouter:
         "resnet50_imaging": ComputedExplainer("GRADCAM", resnet.explain),
         "ann_clinical": ComputedExplainer("SHAP", ann.explain),
         "xgboost_fusion": ComputedExplainer("SHAP", fusion.explain),
+        # The owner's best Model 4 (E2) averages its tiles: there are no attention weights.
+        "patch_cnn_mil_histopathology": UnavailableExplainer(
+            "MIL_ATTENTION",
+            "This model gives all 16 tiles the same weight (mean pooling, the best of the "
+            "notebook's experiments), so it has no attention weights to show.",
+        ),
     }
     return ModelRouter(
         [
             ResearchUNetSegmentation(models),
             resnet,
             ann,
-            UnavailableHistopathology(),
+            ResearchHistopathology(models) if models.has_mil() else UnavailableHistopathology(),
         ],
         fusion,
         explainers,

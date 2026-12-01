@@ -12,7 +12,12 @@ import {
 import { Prisma } from '@prisma/client';
 import type { AiJob, AiModel, ExplanationKind } from '@prisma/client';
 import { createHash, randomUUID } from 'node:crypto';
+import { createWriteStream } from 'node:fs';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import { FieldCrypto } from '../../persistence/crypto/field-crypto';
 import { ageInYears } from '../../gateway/validation/calendar-date';
 import { APP_CONFIG, type AppConfig } from '../../config/app-config';
@@ -36,6 +41,7 @@ import {
   AiBrokerService,
   AiServiceError,
   type AiFailureKind,
+  type InputFile,
 } from './ai-broker.service';
 import {
   AI_SYMPTOM_KEYS,
@@ -58,6 +64,13 @@ import { InProcessJobQueue, type JobQueue } from './job-queue';
 /** The last few validated files of each kind are sent; enough for one analysis. */
 const MAX_FILES_PER_KIND = 5;
 
+/** Slides Model 4 grades in one analysis (about 43 s each; ADR-015). */
+export const MAX_SLIDES_SENT = 2;
+
+/** Stain names that mean haematoxylin and eosin, the only stain Model 4 learned. */
+const HE_STAIN =
+  /^\s*(h\s*&\s*e|h\s*and\s*e|he|ha?ematoxylin(\s*(and|&)\s*eosin)?)\s*$/i;
+
 /** An explanation as kept in the report: images are referenced, never inlined. */
 interface StoredExplanation {
   kind: ExplanationKind;
@@ -74,10 +87,6 @@ interface StoredReport extends Omit<InferenceResult, 'explanations'> {
   patientRef: string;
   createdAt: Date;
 }
-
-/** Why no slide is sent to the AI (shown in the report). */
-export const SLIDES_NOT_SENT =
-  'whole-slide images can carry a photo of the slide label, and slide de-identification is not built yet.';
 
 function toStringList(v: Prisma.JsonValue | null): string[] {
   return Array.isArray(v)
@@ -279,18 +288,37 @@ export class AiService implements OnModuleInit, OnModuleDestroy {
         newestVolume.set(s.sequence, s);
       }
     }
+    // Slides go only as copies with the label pictures blanked; the newest few.
+    const aiSlides = slides.filter((s) => s.deidStorageKey !== null);
+    const sentSlides = aiSlides.slice(0, MAX_SLIDES_SENT);
+    const day = (d: Date) => d.toISOString().slice(0, 10);
+    const reason = (r: string | null) =>
+      (r ?? NOT_DEIDENTIFIED_YET).replace(/^Not sent to the AI: /, '');
     const inputNotes = [
       ...imaging
         .filter((s) => s.deidStorageKey === null)
         .map(
           (s) =>
-            `${s.modality} image from ${s.createdAt.toISOString().slice(0, 10)}: ${(s.aiExcludedReason ?? NOT_DEIDENTIFIED_YET).replace(/^Not sent to the AI: /, '')}`,
+            `${s.modality} image from ${day(s.createdAt)}: ${reason(s.aiExcludedReason)}`,
         ),
-      ...(slides.length > 0
-        ? [
-            `${slides.length} slide${slides.length === 1 ? ' was' : 's were'} not sent: ${SLIDES_NOT_SENT}`,
-          ]
-        : []),
+      ...slides
+        .filter((s) => s.deidStorageKey === null)
+        .map(
+          (s) =>
+            `Slide from ${day(s.createdAt)}: ${reason(s.aiExcludedReason)}`,
+        ),
+      ...aiSlides
+        .slice(MAX_SLIDES_SENT)
+        .map(
+          (s) =>
+            `Slide from ${day(s.createdAt)} was not sent: only the ${MAX_SLIDES_SENT} newest slides are graded in one analysis.`,
+        ),
+      ...sentSlides
+        .filter((s) => s.stain !== null && !HE_STAIN.test(s.stain))
+        .map(
+          (s) =>
+            `Slide from ${day(s.createdAt)} is not marked as H&E: Model 4 learned only from H&E-stained slides, so its grade may not apply.`,
+        ),
     ];
 
     // Only values and de-identified file keys: no names, national ID, phone or record ids.
@@ -318,9 +346,10 @@ export class AiService implements OnModuleInit, OnModuleDestroy {
             modality: s.modality,
             ...(s.sequence ? { sequence: s.sequence } : {}),
           })),
-        // Whole-slide images can carry a photo of the slide label, and slide
-        // de-identification is not built yet, so no slide is sent.
-        histopathology: [],
+        // Copies with the label and macro pictures blanked (ADR-015).
+        histopathology: sentSlides.map((s) => ({
+          storageKey: s.deidStorageKey!,
+        })),
       },
     };
 
@@ -439,24 +468,33 @@ export class AiService implements OnModuleInit, OnModuleDestroy {
   // ---------------------------------------------------------------------------
 
   /**
-   * The de-identified MRI volumes of a request, read from storage when the job
-   * runs; they go to the AI service as multipart parts named by their key.
+   * Calls the AI service with the request's files: the de-identified MRI volumes
+   * and slides, copied from storage to a temporary folder for the length of the
+   * call. They go as multipart parts named by their key, streamed from disk (a
+   * slide can be 2 GB), and the folder is removed afterwards.
    */
-  private async volumeFiles(
+  private async inferWithFiles(
     request: InferenceRequest,
-  ): Promise<{ key: string; data: Buffer }[]> {
-    const files: { key: string; data: Buffer }[] = [];
-    for (const item of request.inputs.imaging) {
-      if (!item.sequence) continue;
-      const chunks: Buffer[] = [];
-      for await (const chunk of await this.storage.get(item.storageKey)) {
-        chunks.push(
-          Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as string),
-        );
+  ): Promise<InferenceResult> {
+    const keys = [
+      ...request.inputs.imaging
+        .filter((i) => i.sequence)
+        .map((i) => i.storageKey),
+      ...request.inputs.histopathology.map((s) => s.storageKey),
+    ];
+    if (keys.length === 0) return this.broker.infer(request);
+    const folder = await mkdtemp(join(tmpdir(), 'ai-job-'));
+    try {
+      const files: InputFile[] = [];
+      for (const [i, key] of keys.entries()) {
+        const path = join(folder, `part-${i}`);
+        await pipeline(await this.storage.get(key), createWriteStream(path));
+        files.push({ key, path });
       }
-      files.push({ key: item.storageKey, data: Buffer.concat(chunks) });
+      return await this.broker.infer(request, files);
+    } finally {
+      await rm(folder, { recursive: true, force: true });
     }
-    return files;
   }
 
   /** Runs one job; never throws (failures are recorded on the job). */
@@ -477,10 +515,7 @@ export class AiService implements OnModuleInit, OnModuleDestroy {
         jobId,
         ...(job.inputs as unknown as Omit<InferenceRequest, 'jobId'>),
       };
-      const result = await this.broker.infer(
-        request,
-        await this.volumeFiles(request),
-      );
+      const result = await this.inferWithFiles(request);
       const prepared = await this.prepareExplanations(result);
       const db = await this.mongo.db();
       const inserted = await db.collection('ai_reports').insertOne({

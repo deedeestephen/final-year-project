@@ -98,13 +98,14 @@ const schema = z
       .url({ protocol: /^https?$/ })
       .default('http://localhost:8000'),
     AI_SERVICE_TOKEN: z.string().trim().default(''),
-    // An MRI exam takes about a minute on a processor (ADR-015).
+    // An MRI exam takes about a minute on a processor and each slide about
+    // 43 s, after up to 4 GB of slides are sent (ADR-015).
     AI_TIMEOUT_MS: z.coerce
       .number()
       .int()
       .min(1000)
-      .max(300_000)
-      .default(180_000),
+      .max(900_000)
+      .default(300_000),
     AI_MAX_CONCURRENT_JOBS: z.coerce.number().int().min(1).max(32).default(2),
     // Chatbot (Phase 13). Room for Claude to write an answer (ADR-010); the AI
     // service itself gives up on Claude after 8 s and quotes instead.
