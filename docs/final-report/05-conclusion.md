@@ -43,6 +43,7 @@ The contributions are modest and are stated as such.
 - **Honest AI provenance.** Every result carries a provenance label (`MOCK` or `RESEARCH_MODEL`) and a disclaimer. The database refuses a report without them. No uncertainty interval is invented for real models.
 - **A safe, explainable assistant.** The chatbot only quotes or paraphrases reviewed passages. Safety rules run before every answer. The two-stage retrieval, with keywords deciding and MedCPT ordering, is documented in ADR-013 with measured results.
 - **A user testing kit.** The kit holds a plan, an information and consent form, task sheets for each role, the SUS questionnaire and a results template. It is ready for use once ethics approval is granted.
+- **A user-research survey and API test collections.** A Google Apps Script (`docs/survey`) builds a survey of 32 questions in 6 pages, with consent first and separate pages for health workers and community members; it has not been sent to anyone, so there are no survey results. Postman and Insomnia collections (`2-api-gateway/collections`, 48 requests) were run with Newman against the running system: 48 of 48 requests and 86 of 86 checks passed.
 - **Checked integration of research models.** The installer refuses any model file whose checksum differs from the pinned value. The fusion output equals XGBoost's own classifier on all 1,500 exams.
 
 ## 5.5 Limitations

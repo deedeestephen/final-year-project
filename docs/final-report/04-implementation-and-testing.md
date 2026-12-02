@@ -78,7 +78,7 @@ Table 4.3: Test counts at the review of 2 to 3 October 2026 and at the latest re
 
 | Part | 2 to 3 October 2026 | Latest recorded check (December 2026) |
 |---|---|---|
-| Backend unit tests | 329 | 343 |
+| Backend unit tests | 329 | 356 |
 | Backend end-to-end tests | 20 | 21 |
 | Backend full database run (Docker running) | 588 tests in 46 suites | 611 tests |
 | AI service | 97 passed, 1 skipped (it would call the real Claude), coverage 98% | 147 passed, 1 skipped, coverage 91.6% |
@@ -113,6 +113,8 @@ Thirdly, a stress stage with 500 users acting about once a second reached about 
 Fourthly, bulk sync is slow because of the audit chain. In the sync stress, 79 per cent of the busy database samples waited for the chain lock (764 of 968). Moving the audit write to the end of the transaction made each phone 15 to 22 per cent faster. The capacity is about 160 to 180 audited changes a second. A clinic day is far below that. The performance report records chain batching as future work.
 
 The load test was repeated on 2 December 2026 on the same laptop, with the databases now installed on the machine instead of in Docker. All 8 stages passed with 0 errors in about 22,000 requests. For the main run (500 users, about 99 requests a second), P95 fell from 156 ms to 27 ms and P99 from 269 ms to 38 ms. The stress stage reached 256 requests a second (P95 1,962 ms). Bulk sync took 4.8 s per phone instead of 18.3 s, and the pipeline with mock models had a P95 of 173 ms. Two stages were slower: the chatbot P95 was 1,109 ms, with 10 per cent of questions answered by keywords while the meaning search was busy, and 500 sign-ins had a P95 of 3,113 ms (Argon2id is slow on purpose). The laptop was also running the trained models and the emulator. The table above keeps the September figures; `docs/performance.md` holds both sets.
+
+A last test on 2 December 2026 sent 1,000 sign-ins in the same instant while the AI service ran two analyses with the trained models. All 1,000 signed in. The first run showed that Argon2 password checks, token signing and checking, and DNS lookups share Node's four-thread pool, which serves jobs in the order they arrive. The 1,000 password checks therefore held up every later request: the first request after sign-in had a P95 of 3.3 s and one readiness check failed. A small gate (`ConcurrencyGate`) now lets Argon2 use at most three of the four threads. After the fix the first request after sign-in took 14 ms at the median and 23 ms at P95, the readiness check had no failure, and half of the people were signed in after 68 s instead of 110 s. All 1,000 took 137 s instead of 113 s, because Argon2 has one thread fewer. This burst is far beyond normal use, because the app renews the 15-minute access token with a refresh token and not with a password. The AI results in this test came from synthetic pictures and are not meaningful (`docs/performance.md`).
 
 Start-up took 3.8 s for the backend and 1.4 s for the AI service. The phone app cold start was 1.7 s at the median on the emulator.
 
@@ -295,6 +297,6 @@ Figures 4.6, 4.10 and 4.14 also serve this objective. Objective 4 of the proposa
 
 The system was built as six parts: a Flutter phone app, a React administration website, a NestJS backend, a Python AI service, and two databases. One script starts it, and the operations manual explains how to install and run it.
 
-The quality gate ran before every commit, and the latest recorded counts were 343 backend unit tests, 21 end-to-end tests, 611 tests in the full database run, 147 passing AI service tests, 310 phone app tests and 82 admin website tests. The performance tests met the targets for load, offline safety and chatbot speed on one laptop. The AI speed target was met only with mock models. The security review closed seven findings and left eight risks, R-1 to R-8, for the time before real patients. The AI model test showed that the five trained models run together, and it found that Model 5's scores are squeezed. The app therefore shows the score with no cut-off.
+The quality gate ran before every commit, and the latest recorded counts were 356 backend unit tests, 21 end-to-end tests, 611 tests in the full database run, 147 passing AI service tests, 310 phone app tests and 82 admin website tests. The performance tests met the targets for load, offline safety and chatbot speed on one laptop. The AI speed target was met only with mock models. The security review closed seven findings and left eight risks, R-1 to R-8, for the time before real patients. The AI model test showed that the five trained models run together, and it found that Model 5's scores are squeezed. The app therefore shows the score with no cut-off.
 
 Several things are not done. The user acceptance test and SUS were not carried out and need ethics approval. The trained models have not been checked on real images, Zambian patients or Zambian scanners. The chatbot's knowledge base awaits a clinician's sign-off. Bemba and Nyanja are unavailable. Push is switched on only with the owner's Firebase project. No iOS build exists. Chapter 5 compares these results with the plan.

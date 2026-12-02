@@ -1,8 +1,8 @@
 ALL DONE
 
-# Report draft: summary for the student (written 2 December 2026)
+# Report draft: summary for the student (written 2 December 2026, updated at the second sync)
 
-**Last synced with main:** `08183a0` (2 Dec: 61 attack probes, `JSON_TOO_DEEP` fix, load test repeated; added to sections 4.3.2 to 4.3.4, NFR-05 and the conclusion. Previously `14b7e3e`) (branch started from it; no earlier draft existed on origin, so the whole draft was written in one run from the repository docs and the proposal).
+**Last synced with main:** `8aa2504` (2 Dec evening: rush test of 1,000 sign-ins and the thread-pool fix added to section 4.3.3, backend unit tests 356 in Table 4.3, survey and Postman collections added to the conclusion. Previously `08183a0`: 2 Dec: 61 attack probes, `JSON_TOO_DEEP` fix, load test repeated; added to sections 4.3.2 to 4.3.4, NFR-05 and the conclusion. Previously `14b7e3e`) (branch started from it; no earlier draft existed on origin, so the whole draft was written in one run from the repository docs and the proposal).
 
 ## What was done
 The report draft is in this folder: `00-front-matter.md` to `06-references.md`, built into `PCa-mHealth-final-report-draft.docx` with `python docs/final-report/build_report.py` (74 figures, 18 tables, 90 headings in the Word file). Facts follow the latest `main`: ADR-013 (MedCPT chooses the article, keywords the section), ADR-015 (trained research models), the 2 October review fixes, and the latest recorded test counts. Figure numbers and captions follow `docs/report-figures.md`.
