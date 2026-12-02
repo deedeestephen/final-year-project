@@ -3,6 +3,7 @@ import { VersioningType } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { loadConfig } from '../config/app-config';
 import { API_PREFIX, configureApp } from './configure-app';
+import { rejectDeepJson } from './http/http-middleware';
 
 function fakeApp() {
   return {
@@ -63,7 +64,11 @@ describe('configureApp', () => {
       app as unknown as NestExpressApplication,
       loadConfig({ ...env, JSON_BODY_LIMIT: '256kb' }),
     );
-    expect(app.useBodyParser).toHaveBeenCalledWith('json', { limit: '256kb' });
+    expect(app.useBodyParser).toHaveBeenCalledWith('json', {
+      limit: '256kb',
+      // Refuses absurdly deep JSON before the validation pipe walks it.
+      verify: rejectDeepJson,
+    });
     expect(app.set).not.toHaveBeenCalled();
 
     const proxied = fakeApp();
