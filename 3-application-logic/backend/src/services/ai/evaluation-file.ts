@@ -50,6 +50,12 @@ export const evaluationFileSchema = z
     byGroup: z
       .record(z.string().max(50), z.record(z.string().max(50), groupFigures))
       .optional(),
+    // The version of the model used when there is no MRI (the clinical ANN and
+    // the fusion have one), with its own, lower, accuracy.
+    withoutMri: z
+      .object({ auc: unit, auc95ci: z.tuple([unit, unit]).optional() })
+      .loose()
+      .optional(),
     notes: z.string().min(1).max(2000),
   })
   .loose();

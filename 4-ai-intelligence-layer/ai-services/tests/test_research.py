@@ -383,7 +383,13 @@ def test_a_fusion_file_whose_scores_do_not_fit_the_cut_offs_gets_no_cut_off() ->
         request(InferenceInputs(clinical=clinical()))
     )
     fused = {r.module: r for r in result.outputs.moduleResults}["xgboost_fusion"]
-    assert fused.probability == pytest.approx(0.40)
+    # The squeezed score is not a probability, so neither the headline nor the module
+    # gives it as one; the score itself is in the values and the note.
+    assert result.outputs.pcaProbability is None
+    assert fused.probability is None
+    assert fused.values["fusion_prob"] == pytest.approx(0.40)
+    assert any("Combined score 0.40." in n for n in fused.notes)
+    assert "xgboost_fusion" in result.outputs.modulesUsed
     assert "threshold_92_sensitivity" not in fused.values
     assert not any("caught 92% of cancers;" in n for n in fused.notes)
     low, high = catalog.FUSION_TRAINING_BANDS["without_mri"]

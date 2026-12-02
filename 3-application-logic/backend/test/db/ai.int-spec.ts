@@ -77,6 +77,7 @@ interface Received {
 type Behaviour =
   | 'mock'
   | 'research'
+  | 'research-no-mri'
   | 'unlabelled'
   | 'insufficient'
   | 'explained'
@@ -318,6 +319,19 @@ describe('AI analysis jobs through the broker (real database, fake AI service)',
         const current = behaviour;
         if (current === 'research') {
           return send(200, researchResult(body.jobId));
+        }
+        if (current === 'research-no-mri') {
+          // Clinical values only: the ANN and the fusion without MRI.
+          const result = researchResult(body.jobId);
+          result.outputs.moduleResults = [
+            {
+              module: 'xgboost_fusion',
+              probability: 0.47,
+              values: { threshold_92_sensitivity: 0.3302, with_mri: 0 },
+              notes: ['Without MRI.'],
+            },
+          ];
+          return send(200, result);
         }
         if (current === 'explained') {
           return send(200, {
@@ -729,6 +743,31 @@ describe('AI analysis jobs through the broker (real database, fake AI service)',
         fairnessFlagged: true,
       },
     ]);
+
+    // Without MRI the fusion is a weaker model, and the report gives its figures.
+    behaviour = 'research-no-mri';
+    const noMri = await newPatient({ consent: true, record: true });
+    await requestJob(noMri).expect(202);
+    await idle();
+    const noMriJobs = await http()
+      .get(`/api/v1/patients/${noMri}/ai-jobs`)
+      .set(as(clinician))
+      .expect(200);
+    const noMriReport = await http()
+      .get(`/api/v1/ai-jobs/${(noMriJobs.body as JobBody[])[0].id}`)
+      .set(as(clinician))
+      .expect(200);
+    expect(
+      (noMriReport.body as { report: { evaluations: unknown[] } }).report
+        .evaluations,
+    ).toEqual([
+      expect.objectContaining({
+        module: 'xgboost_fusion',
+        auc: 0.738,
+        auc95ci: [0.7098, 0.765],
+        testSet: expect.stringContaining('version without MRI') as string,
+      }),
+    ]);
   });
 
   it('refuses a second request while one is running', async () => {
@@ -856,6 +895,37 @@ describe('AI analysis jobs through the broker (real database, fake AI service)',
           status: 'ACTIVE',
           evaluationAvailable: false,
         }),
+      ]),
+    );
+  });
+
+  it('marks only the model version the AI service runs now as active', async () => {
+    // A version the service no longer runs, e.g. a trained model from before
+    // the service went back to the development mocks.
+    await prisma.aiModel.upsert({
+      where: { name_version: { name: 'ann_clinical', version: 'old-run' } },
+      create: {
+        name: 'ann_clinical',
+        architecture: 'ANN',
+        version: 'old-run',
+        provenance: 'RESEARCH_MODEL',
+        status: 'ACTIVE',
+      },
+      update: { status: 'ACTIVE' },
+    });
+    const res = await http()
+      .get('/api/v1/ai/models')
+      .set(as(clinician))
+      .expect(200);
+    const ann = (
+      res.body as { name: string; version: string; status: string }[]
+    )
+      .filter((m) => m.name === 'ann_clinical')
+      .map((m) => [m.version, m.status]);
+    expect(ann).toEqual(
+      expect.arrayContaining([
+        ['mock-0.1', 'ACTIVE'],
+        ['old-run', 'REGISTERED'],
       ]),
     );
   });
