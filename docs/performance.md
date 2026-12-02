@@ -18,6 +18,28 @@ The same `npm run perf` on the same laptop, now with the locally installed Postg
 
 The databases on the machine itself, without Docker's virtual network, are the main reason: the September profile showed the API waiting on the database most of the time. The AI pipeline still uses the mock models here; the trained models' own times are in [The trained models](#the-trained-models-adr-015) below (an MRI exam about 41 s, a slide about 43 s, clinical values in milliseconds; checked through the backend on 1 December: clinical values about 3 s end to end, an MRI exam with a slide 166 s).
 
+## 1,000 sign-ins at the same moment, during AI analyses (2 December 2026)
+
+`test/performance/login-burst.perf-spec.ts` (run with `$env:PERF_BURST='1'; npx jest --config ./test/jest-perf.json login-burst`; skipped otherwise). It starts the real system on a fresh test database, with the AI service running the **owner's trained models**. 1,000 synthetic clinicians all send their sign-in in the same instant, with no batching, and each then opens the app (`GET /users/me`). In the same moment a clinician asks for two analyses: clinical values only, and a synthetic MRI exam with a synthetic H&E slide (all five models). The readiness check is timed every half second.
+
+| | First run | After the fix |
+|---|---|---|
+| Sign-ins that worked | 1,000 of 1,000 | 1,000 of 1,000 |
+| All signed in after | 113 s (8.8 a second) | 137 s (7.3 a second) |
+| Sign-in time: half the people within / 95% within | 110 s / 110 s | **68 s** / 130 s |
+| First request after signing in: P50 / P95 / max | 2,579 / 3,275 / 9,262 ms | **14 / 23 / 129 ms** |
+| Readiness check during the rush: P95 / max / failures | 62 ms / 4,780 ms / 1 | 56 ms / 2,238 ms / **0** |
+| Clinical analysis on the server (first use loads the models) | 44 s | 16 s |
+| MRI exam and slide on the server (all five models) | 282 s | 216 s |
+
+**What the first run showed.** Nobody's sign-in finished until almost all of them had: P50 and the maximum were 2 seconds apart. Argon2 runs on Node's thread pool (4 threads), and that pool serves jobs in the order they arrive. The same pool also signs each new access token and checks the token on every signed-in request (jose uses the asynchronous `crypto.sign` and `crypto.verify`), and serves DNS lookups. So 1,000 password checks went into the queue first, and every token, every signed-in request and the database driver's lookups waited behind all of them.
+
+**The fix.** `PasswordHasher` lets Argon2 use at most one thread fewer than the pool has (`PASSWORD_HASH_CONCURRENCY`, 3 by default). Further checks wait in order in a small gate (`ConcurrencyGate`), so one thread is always free for everything else. Each person is now signed in as soon as their own password is checked, and people already signed in are no longer held up. The cost is a somewhat lower top sign-in rate, because one thread is kept free.
+
+**What it means.** 1,000 people pressing *Sign in* in the same second is far beyond normal use: the app signs in rarely, and the 15-minute access token is renewed with a refresh token, without Argon2. Passwords are deliberately slow to check (Argon2id, 64 MiB), so on this laptop the limit is about 7 to 13 sign-ins a second, depending on what else is running. During this test, the AI service was also running five models for the MRI exam. More API instances, or `UV_THREADPOOL_SIZE` raised on a server with more cores, raise that limit.
+
+The AI results in this test come from synthetic pictures, so their numbers are not meaningful. The test shows only that the system keeps working.
+
 ## Measured against the targets
 
 | Research target (proposal) | Measured (2026-09-28/29, development laptop) | Result |

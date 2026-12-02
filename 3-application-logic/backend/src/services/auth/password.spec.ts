@@ -1,4 +1,52 @@
-import { checkPasswordPolicy, PasswordHasher } from './password';
+import {
+  checkPasswordPolicy,
+  ConcurrencyGate,
+  PASSWORD_HASH_CONCURRENCY,
+  PasswordHasher,
+} from './password';
+
+describe('ConcurrencyGate', () => {
+  it('runs at most the limit at once, the rest in arrival order', async () => {
+    const gate = new ConcurrencyGate(2);
+    let running = 0;
+    let most = 0;
+    const started: number[] = [];
+    const release: (() => void)[] = [];
+    const jobs = [0, 1, 2, 3, 4].map((i) =>
+      gate.run(async () => {
+        started.push(i);
+        running += 1;
+        most = Math.max(most, running);
+        await new Promise<void>((resolve) => release.push(resolve));
+        running -= 1;
+        return i;
+      }),
+    );
+    const tick = () => new Promise((r) => setImmediate(r));
+    await tick();
+    expect(started).toEqual([0, 1]);
+    while (release.length > 0) {
+      release.shift()?.();
+      await tick();
+    }
+    expect(await Promise.all(jobs)).toEqual([0, 1, 2, 3, 4]);
+    expect(started).toEqual([0, 1, 2, 3, 4]);
+    expect(most).toBe(2);
+  });
+
+  it('frees the slot when a job fails', async () => {
+    const gate = new ConcurrencyGate(1);
+    await expect(
+      gate.run(() => Promise.reject(new Error('boom'))),
+    ).rejects.toThrow('boom');
+    await expect(gate.run(() => Promise.resolve('next'))).resolves.toBe('next');
+  });
+
+  it('leaves at least one thread of the pool for everything else', () => {
+    const pool = Number(process.env.UV_THREADPOOL_SIZE) || 4;
+    expect(PASSWORD_HASH_CONCURRENCY).toBe(Math.max(1, pool - 1));
+  });
+});
 
 describe('checkPasswordPolicy', () => {
   it('accepts a long passphrase', () => {

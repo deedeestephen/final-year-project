@@ -1621,3 +1621,36 @@ The owner asked how the system copes with SQL injection, attempts to crash it, a
 - **Load test** (`npm run perf`): 8 of 8 stages, 0 errors. With the installed databases the main run's P95 fell from 156 ms to 27 ms and the stress stage doubled to 256 requests a second; bulk sync fell from 18.3 s to 4.8 s per phone ([performance.md](performance.md)). Under Git Bash, Jest crashed at start twice with 0xC0000409 (`npm run perf` showed 127); run from PowerShell, with Git's `mingw64\bin` on PATH for openssl, it worked.
 
 **Checks:** backend gateway unit tests 83 (new: depth guard and its error code), end-to-end 21 (new: `JSON_TOO_DEEP`), eslint and tsc clean, build ok; the live backend was restarted and answers `JSON_TOO_DEEP`.
+
+## 2026-12-02 (afternoon): 1,000 sign-ins at once, the thread-pool fix, demo data and the survey
+
+The owner asked for a test with 1,000 people signing in at the same time while an AI analysis runs, for demo data, and for a Google Form survey to use as evidence of their user research.
+
+- **Rush test:** `test/performance/login-burst.perf-spec.ts`, skipped unless `PERF_BURST=1`. It sends 1,000 sign-ins in one instant and two analyses with the trained models (`startLiveStack(..., { aiModels: 'auto' })`). Results are in [performance.md](performance.md).
+- **Found and fixed: one queue for everything.** Argon2, token signing and checking (jose's asynchronous `crypto.sign` and `crypto.verify`) and DNS lookups share Node's 4-thread pool, which serves jobs in the order they arrive. 1,000 password checks therefore held up every sign-in until the last one, and every signed-in request with them (first request P95 3.3 s, one readiness failure). `ConcurrencyGate` in `password.ts` now limits Argon2 to the pool size minus one. After the fix:
+  - the first request after sign-in takes 14 ms (P50), 23 ms (P95);
+  - the readiness check had no failures;
+  - half the people were signed in after 68 s instead of 110 s;
+  - all 1,000 took 137 s instead of 113 s, because Argon2 now has one thread fewer.
+- **The rush test itself** first polled for the analysis results only after the rush, so its "time to result" was too long; the server's own times were right. It now polls during the rush (checked with 300 users: the result was seen after 21.5 s while sign-ins were still running).
+- **Demo data:** `D:\Final Year Project\demo-data` (outside the repository): a synthetic MRI exam (three `.mha` files), two synthetic H&E slides, the small upload test files, the scripts that made them, `synthetic-patients.csv` (8 made-up patients with what each should show), and a README with the demo accounts and links to the public PI-CAI, PANDA and Decathlon datasets.
+- **Survey:** [survey/](survey/README.md). `create-survey-form.gs` is a Google Apps Script that builds the Google Form in the owner's account: 6 pages, 32 questions (19 agreement statements), consent first, separate pages for health workers and community members. Its `summariseResponses` writes a Summary tab with means, percentages, group comparisons and Cronbach's alpha for the TAM scales. `questionnaire.md` is generated from the same script. Checked on this PC against a strict stand-in for FormApp (pages, branching, tick-box options without ", "), and the summary maths against values worked out by hand. It could not be run in Google from here, because the Google connector is not authorised.
+
+**Checks:** backend unit tests 356 (new: the gate), end-to-end 21, sign-in database tests 26; eslint and tsc clean. The live backend was restarted with the fix.
+
+## 2026-12-02 (evening): Postman and Insomnia collections
+
+The owner asked for the APIs to be tested in Postman and Insomnia, with screenshots.
+
+- **Collections:** `2-api-gateway/collections/`, with a README.
+  - 48 requests in 10 folders, each with checks: health, sign-in and tokens, patients and records, consent and AI, assistant, sync and notifications, patient app, administrator, security checks, sign-out.
+  - Postman: a collection v2.1 and an environment. The AI result request repeats until the analysis has finished.
+  - Insomnia: an import file (export format 4) with the same requests and checks rewritten to the `insomnia` API, without the repeat.
+  - Both are made by `build.mjs` from one list, and no password is written to them.
+- **Run:** with Newman 6.2.3 (Postman's command-line runner) against the running system with the trained models, using throwaway accounts.
+  - Result: 48 of 48 requests and 86 of 86 checks passed in 9.9 s.
+  - The AI result shows the no-MRI accuracy figure fixed earlier today (AUC 0.738).
+  - Evidence (outside the repository): `D:\Final Year Project\api-test-evidence\2026-12-02` holds the Newman HTML report, the console output and 17 screenshots, with passwords and tokens hidden.
+- **Not done:**
+  - Computer use was not available in this session, so the Postman and Insomnia windows themselves were not driven or captured.
+  - The Insomnia file was checked for script syntax only, not run: the auto-mode classifier refused downloading Kong's Inso runner.

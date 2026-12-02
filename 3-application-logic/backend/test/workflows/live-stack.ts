@@ -158,6 +158,14 @@ function pythonOf(aiDir: string): string {
 
 export async function startLiveStack(
   overrides: Record<string, string> = {},
+  options: {
+    /**
+     * Which models the AI service runs: the labelled practice models (the
+     * default), or `auto`, the owner's trained models when they are installed
+     * (ADR-015), as `dev-up` runs it.
+     */
+    aiModels?: 'mock' | 'auto';
+  } = {},
 ): Promise<LiveStack> {
   const root = repoRoot();
   const backendDir = path.join(root, '3-application-logic', 'backend');
@@ -196,10 +204,10 @@ export async function startLiveStack(
       env: {
         ...process.env,
         AI_SERVICE_TOKEN: aiToken,
-        // The labelled practice models, even on a PC with the owner's trained
-        // models installed: the workflows check the pipeline, not the models'
-        // answers, and research models refuse synthetic files (ADR-015).
-        AI_MODELS: 'mock',
+        // The labelled practice models by default, even on a PC with the owner's
+        // trained models installed: the workflows check the pipeline, not the
+        // models' answers, and research models refuse synthetic files (ADR-015).
+        AI_MODELS: options.aiModels ?? 'mock',
         // Claude costs money and varies: off unless LIVE_CLAUDE=1 (ADR-010).
         ANTHROPIC_API_KEY:
           process.env.LIVE_CLAUDE === '1'
