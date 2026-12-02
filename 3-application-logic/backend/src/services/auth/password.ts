@@ -58,17 +58,58 @@ export function checkPasswordPolicy(password: string, email: string): string[] {
   return problems;
 }
 
+/** Runs at most `limit` jobs at once; the others wait their turn, in order. */
+export class ConcurrencyGate {
+  private active = 0;
+  private readonly waiting: (() => void)[] = [];
+
+  constructor(private readonly limit: number) {}
+
+  async run<T>(job: () => Promise<T>): Promise<T> {
+    if (this.active < this.limit) {
+      this.active += 1;
+    } else {
+      // The slot is handed over by the job that finishes (see below).
+      await new Promise<void>((resolve) => this.waiting.push(resolve));
+    }
+    try {
+      return await job();
+    } finally {
+      const next = this.waiting.shift();
+      if (next) next();
+      else this.active -= 1;
+    }
+  }
+}
+
+/**
+ * Argon2 runs on Node's small thread pool (4 threads unless UV_THREADPOOL_SIZE
+ * says otherwise), which also signs and checks every access token (jose uses
+ * the asynchronous crypto.sign and crypto.verify) and serves DNS lookups and
+ * file reads, in the order the jobs arrive. Without a limit, a crowd signing
+ * in at once fills that queue with password checks, and everything else waits
+ * behind all of them: in a test with 1,000 sign-ins at once, nobody's sign-in
+ * finished until all were done (about 110 s), and signed-in requests waited as
+ * long. So Argon2 may use one thread fewer than the pool has; further checks
+ * wait here, in order, and the pool always has a thread for everything else.
+ */
+export const PASSWORD_HASH_CONCURRENCY = Math.max(
+  1,
+  (Number(process.env.UV_THREADPOOL_SIZE) || 4) - 1,
+);
+const argonGate = new ConcurrencyGate(PASSWORD_HASH_CONCURRENCY);
+
 @Injectable()
 export class PasswordHasher {
   private dummyHash?: Promise<string>;
 
   hash(password: string): Promise<string> {
-    return argon2.hash(password, ARGON2_OPTIONS);
+    return argonGate.run(() => argon2.hash(password, ARGON2_OPTIONS));
   }
 
   async verify(hash: string, password: string): Promise<boolean> {
     try {
-      return await argon2.verify(hash, password);
+      return await argonGate.run(() => argon2.verify(hash, password));
     } catch {
       return false;
     }
