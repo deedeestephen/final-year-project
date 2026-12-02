@@ -66,7 +66,7 @@ Table 3.3: Non-functional requirements and their status
 | NFR-02 | AI inference at most 3 s (P95) | Met for the pipeline with mock models (545 ms P95 under load); to be re-measured with the trained models |
 | NFR-03 | Uptime of at least 99.5% | Research target; not measurable in a prototype |
 | NFR-04 | SUS score of at least 75 | Not carried out; the test kit is ready and needs ethics approval |
-| NFR-05 | At least 500 concurrent users | Met in practice: 500 synthetic users, no errors, P95 156 ms |
+| NFR-05 | At least 500 concurrent users | Met in practice: 500 synthetic users, no errors, P95 156 ms (27 ms on 2 December 2026) |
 | NFR-06 | HL7 FHIR R4 | Verified: official validator, 0 errors |
 | NFR-07 | At least 80% test coverage | Verified: each package has an 80% minimum that fails the quality gate |
 | NFR-08 | Complete offline data entry | Verified for patient registration and screening records |
