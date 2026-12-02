@@ -3,6 +3,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import helmet from 'helmet';
 import {
   bodyParserErrorMiddleware,
+  rejectDeepJson,
   requestIdMiddleware,
 } from './http/http-middleware';
 import type { AppConfig } from '../config/app-config';
@@ -66,7 +67,10 @@ export function configureApp(
     maxAge: 600,
   });
 
-  app.useBodyParser('json', { limit: config.jsonBodyLimit });
+  app.useBodyParser('json', {
+    limit: config.jsonBodyLimit,
+    verify: rejectDeepJson,
+  });
   app.useBodyParser('urlencoded', {
     limit: config.jsonBodyLimit,
     extended: false,

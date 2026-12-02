@@ -2,6 +2,22 @@
 
 This page reports **what was measured**, next to the research targets in the proposal (§ non-functional requirements). The numbers come from one run on the development laptop, not on production servers, and they are quoted exactly from the results file. The limits of what they show are listed at the end.
 
+## Re-measured on 2 December 2026
+
+The same `npm run perf` on the same laptop, now with the locally installed PostgreSQL 18 and MongoDB 8.3 instead of the Docker databases (moved on 29 September 2026), and with the emulator, Android Studio and the AI service (trained models loaded) also running. Results file: `var/perf/phase17-2026-12-02T09-03-03-172Z.json`. **8 of 8 stages passed, 0 errors** in about 22,000 requests.
+
+| Stage | 28 September (Docker databases) | 2 December (installed databases) |
+|---|---|---|
+| Main run: 500 users, about 99 requests a second | P50 33 ms, **P95 156 ms**, P99 269 ms | P50 14 ms, **P95 27 ms**, P99 38 ms |
+| Stress: 500 users acting about once a second | 133 requests a second, P95 5,146 ms | **256 requests a second**, P95 1,962 ms |
+| AI analyses, one a second (pipeline, mock models) | P95 545 ms | P95 173 ms |
+| 20 AI analyses at once | P95 1,027 ms | P95 497 ms |
+| Sync: 100 phones × 20 changes at once | 18.3 s per phone, 2,000 saved once | **4.8 s** per phone, 2,000 saved once; resent: all 2,000 recognised |
+| Chat, 100 users (about 17 questions a second) | P95 514 ms | P95 1,109 ms (10% answered by keywords while the meaning search was busy; the laptop was also running the trained models and the emulator) |
+| 500 sign-ins, 25 at a time | P95 2,355 ms | P95 3,113 ms (Argon2id is slow on purpose) |
+
+The databases on the machine itself, without Docker's virtual network, are the main reason: the September profile showed the API waiting on the database most of the time. The AI pipeline still uses the mock models here; the trained models' own times are in [The trained models](#the-trained-models-adr-015) below (an MRI exam about 41 s, a slide about 43 s, clinical values in milliseconds; checked through the backend on 1 December: clinical values about 3 s end to end, an MRI exam with a slide 166 s).
+
 ## Measured against the targets
 
 | Research target (proposal) | Measured (2026-09-28/29, development laptop) | Result |

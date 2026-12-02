@@ -149,6 +149,15 @@ describe('API gateway (e2e)', () => {
       expect((res.body as ErrorResponse).error.code).toBe('MALFORMED_JSON');
     });
 
+    it('rejects JSON nested too deeply with JSON_TOO_DEEP, not a 500', async () => {
+      const res = await http()
+        .post('/api/v1/test/echo')
+        .set('Content-Type', 'application/json')
+        .send(`{"name":${'['.repeat(100)}${']'.repeat(100)},"psaNgMl":1}`)
+        .expect(400);
+      expect((res.body as ErrorResponse).error.code).toBe('JSON_TOO_DEEP');
+    });
+
     it('rejects bodies over the configured size limit with 413', async () => {
       const res = await http()
         .post('/api/v1/test/echo')

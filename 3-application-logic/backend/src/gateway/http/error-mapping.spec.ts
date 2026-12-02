@@ -90,6 +90,14 @@ describe('toErrorBody', () => {
       status: 400,
       code: 'MALFORMED_JSON',
     });
+    const deep = Object.assign(new Error('JSON nested too deeply'), {
+      type: 'entity.too.deep',
+      status: 400,
+    });
+    expect(toErrorBody(deep)).toMatchObject({
+      status: 400,
+      code: 'JSON_TOO_DEEP',
+    });
   });
 
   it('hides internal errors behind a generic 500', () => {
