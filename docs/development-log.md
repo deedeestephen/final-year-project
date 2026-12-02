@@ -1637,3 +1637,20 @@ The owner asked for a test with 1,000 people signing in at the same time while a
 - **Survey:** [survey/](survey/README.md). `create-survey-form.gs` is a Google Apps Script that builds the Google Form in the owner's account: 6 pages, 32 questions (19 agreement statements), consent first, separate pages for health workers and community members. Its `summariseResponses` writes a Summary tab with means, percentages, group comparisons and Cronbach's alpha for the TAM scales. `questionnaire.md` is generated from the same script. Checked on this PC against a strict stand-in for FormApp (pages, branching, tick-box options without ", "), and the summary maths against values worked out by hand. It could not be run in Google from here, because the Google connector is not authorised.
 
 **Checks:** backend unit tests 356 (new: the gate), end-to-end 21, sign-in database tests 26; eslint and tsc clean. The live backend was restarted with the fix.
+
+## 2026-12-02 (evening): Postman and Insomnia collections
+
+The owner asked for the APIs to be tested in Postman and Insomnia, with screenshots.
+
+- **Collections:** `2-api-gateway/collections/`, with a README.
+  - 48 requests in 10 folders, each with checks: health, sign-in and tokens, patients and records, consent and AI, assistant, sync and notifications, patient app, administrator, security checks, sign-out.
+  - Postman: a collection v2.1 and an environment. The AI result request repeats until the analysis has finished.
+  - Insomnia: an import file (export format 4) with the same requests and checks rewritten to the `insomnia` API, without the repeat.
+  - Both are made by `build.mjs` from one list, and no password is written to them.
+- **Run:** with Newman 6.2.3 (Postman's command-line runner) against the running system with the trained models, using throwaway accounts.
+  - Result: 48 of 48 requests and 86 of 86 checks passed in 9.9 s.
+  - The AI result shows the no-MRI accuracy figure fixed earlier today (AUC 0.738).
+  - Evidence (outside the repository): `D:\Final Year Project\api-test-evidence\2026-12-02` holds the Newman HTML report, the console output and 17 screenshots, with passwords and tokens hidden.
+- **Not done:**
+  - Computer use was not available in this session, so the Postman and Insomnia windows themselves were not driven or captured.
+  - The Insomnia file was checked for script syntax only, not run: the auto-mode classifier refused downloading Kong's Inso runner.

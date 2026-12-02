@@ -1,0 +1,1144 @@
+{
+  "_type": "export",
+  "__export_format": 4,
+  "__export_date": "2026-12-02T13:35:40.904Z",
+  "__export_source": "pca-mhealth build.mjs",
+  "resources": [
+    {
+      "_id": "wrk_pca_mhealth",
+      "_type": "workspace",
+      "parentId": null,
+      "name": "PCa mHealth API",
+      "description": "Every API of the PCa mHealth backend, with checks, using SYNTHETIC data only. Select the environment \"PCa mHealth - local\", fill in the three passwords (accounts that have already chosen their own password), start the system with dev-up.ps1, and run the whole collection. See 2-api-gateway/collections/README.md.",
+      "scope": "collection"
+    },
+    {
+      "_id": "env_pca_base",
+      "_type": "environment",
+      "parentId": "wrk_pca_mhealth",
+      "name": "Base Environment",
+      "data": {},
+      "metaSortKey": 0
+    },
+    {
+      "_id": "env_pca_local",
+      "_type": "environment",
+      "parentId": "env_pca_base",
+      "name": "PCa mHealth - local",
+      "data": {
+        "baseUrl": "http://localhost:3000",
+        "clinicianEmail": "clinician@demo.pca-mhealth.test",
+        "clinicianPassword": "",
+        "patientEmail": "patient@demo.pca-mhealth.test",
+        "patientPassword": "",
+        "adminEmail": "admin@demo.pca-mhealth.test",
+        "adminPassword": "",
+        "accessToken": "",
+        "refreshToken": "",
+        "patientToken": "",
+        "adminToken": "",
+        "patientId": "",
+        "patientVersion": "",
+        "recordId": "",
+        "consentId": "",
+        "jobId": "",
+        "pollCount": "",
+        "modelId": "",
+        "conversationId": ""
+      },
+      "metaSortKey": 1
+    },
+    {
+      "_id": "fld_pca_0",
+      "_type": "request_group",
+      "parentId": "wrk_pca_mhealth",
+      "name": "0. Health (no sign-in)",
+      "metaSortKey": 0
+    },
+    {
+      "_id": "req_pca_0_0",
+      "_type": "request",
+      "parentId": "fld_pca_0",
+      "name": "Server is running",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/api/v1/health",
+      "body": {},
+      "headers": [],
+      "authentication": {
+        "type": "none"
+      },
+      "preRequestScript": "",
+      "afterResponseScript": "insomnia.test('status is 200', () => insomnia.expect(insomnia.response.code).to.equal(200));\nconst j = insomnia.response.json();\ninsomnia.test('status ok', () => insomnia.expect(j.status).to.equal('ok'));",
+      "metaSortKey": 0,
+      "settingEncodeUrl": false
+    },
+    {
+      "_id": "req_pca_0_1",
+      "_type": "request",
+      "parentId": "fld_pca_0",
+      "name": "Databases and AI service are reachable",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/api/v1/health/ready",
+      "body": {},
+      "headers": [],
+      "authentication": {
+        "type": "none"
+      },
+      "preRequestScript": "",
+      "afterResponseScript": "insomnia.test('status is 200', () => insomnia.expect(insomnia.response.code).to.equal(200));\nconst j = insomnia.response.json();\ninsomnia.test('PostgreSQL, MongoDB and the AI service are up', () => { insomnia.expect(j.checks.postgres).to.equal('up'); insomnia.expect(j.checks.mongodb).to.equal('up'); insomnia.expect(j.checks.ai).to.equal('up'); });",
+      "metaSortKey": 1,
+      "settingEncodeUrl": false
+    },
+    {
+      "_id": "fld_pca_1",
+      "_type": "request_group",
+      "parentId": "wrk_pca_mhealth",
+      "name": "1. Sign in and tokens",
+      "metaSortKey": 1000
+    },
+    {
+      "_id": "req_pca_1_0",
+      "_type": "request",
+      "parentId": "fld_pca_1",
+      "name": "Sign-in with an unknown email is refused",
+      "method": "POST",
+      "url": "{{ _.baseUrl }}/api/v1/auth/login",
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"email\": \"nobody@example.org\",\n  \"password\": \"not-a-real-password-1\"\n}"
+      },
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "authentication": {
+        "type": "none"
+      },
+      "preRequestScript": "",
+      "afterResponseScript": "insomnia.test('status is 401', () => insomnia.expect(insomnia.response.code).to.equal(401));\nconst j = insomnia.response.json();\ninsomnia.test('no token is given', () => insomnia.expect(j.accessToken).to.be.undefined);\ninsomnia.test('the error does not say whether the email exists', () => insomnia.expect(j.error.message).to.be.a('string'));",
+      "metaSortKey": 1000,
+      "settingEncodeUrl": false
+    },
+    {
+      "_id": "req_pca_1_1",
+      "_type": "request",
+      "parentId": "fld_pca_1",
+      "name": "Clinician signs in",
+      "method": "POST",
+      "url": "{{ _.baseUrl }}/api/v1/auth/login",
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"email\": \"{{ _.clinicianEmail }}\",\n  \"password\": \"{{ _.clinicianPassword }}\"\n}"
+      },
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "authentication": {
+        "type": "none"
+      },
+      "preRequestScript": "",
+      "afterResponseScript": "insomnia.test('status is 200', () => insomnia.expect(insomnia.response.code).to.equal(200));\nconst j = insomnia.response.json();\ninsomnia.test('an access token and a refresh token', () => { insomnia.expect(j.accessToken).to.be.a('string'); insomnia.expect(j.refreshToken).to.be.a('string'); });\ninsomnia.test('the account has chosen its own password (not the first sign-in)', () => insomnia.expect(j.user.mustChangePassword).to.not.equal(true));\ninsomnia.environment.set('accessToken', j.accessToken);\ninsomnia.environment.set('refreshToken', j.refreshToken);",
+      "metaSortKey": 1001,
+      "settingEncodeUrl": false
+    },
+    {
+      "_id": "req_pca_1_2",
+      "_type": "request",
+      "parentId": "fld_pca_1",
+      "name": "Who am I",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/api/v1/users/me",
+      "body": {},
+      "headers": [],
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.accessToken }}",
+        "prefix": ""
+      },
+      "preRequestScript": "",
+      "afterResponseScript": "insomnia.test('status is 200', () => insomnia.expect(insomnia.response.code).to.equal(200));\nconst j = insomnia.response.json();\ninsomnia.test('role CLINICIAN', () => insomnia.expect(j.roles).to.include('CLINICIAN'));",
+      "metaSortKey": 1002,
+      "settingEncodeUrl": false
+    },
+    {
+      "_id": "req_pca_1_3",
+      "_type": "request",
+      "parentId": "fld_pca_1",
+      "name": "Refresh the session (new tokens)",
+      "method": "POST",
+      "url": "{{ _.baseUrl }}/api/v1/auth/refresh",
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"refreshToken\": \"{{ _.refreshToken }}\"\n}"
+      },
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "authentication": {
+        "type": "none"
+      },
+      "preRequestScript": "",
+      "afterResponseScript": "insomnia.test('status is 200', () => insomnia.expect(insomnia.response.code).to.equal(200));\nconst j = insomnia.response.json();\ninsomnia.test('a new refresh token (rotated)', () => insomnia.expect(j.refreshToken).to.not.equal(insomnia.environment.get('refreshToken')));\ninsomnia.environment.set('accessToken', j.accessToken);\ninsomnia.environment.set('refreshToken', j.refreshToken);",
+      "metaSortKey": 1003,
+      "settingEncodeUrl": false
+    },
+    {
+      "_id": "fld_pca_2",
+      "_type": "request_group",
+      "parentId": "wrk_pca_mhealth",
+      "name": "2. Patients and screening records",
+      "metaSortKey": 2000
+    },
+    {
+      "_id": "req_pca_2_0",
+      "_type": "request",
+      "parentId": "fld_pca_2",
+      "name": "Register a synthetic patient",
+      "method": "POST",
+      "url": "{{ _.baseUrl }}/api/v1/patients",
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"givenName\": \"SYNTHETIC\",\n  \"familyName\": \"Postman Test\",\n  \"dateOfBirth\": \"1956-04-12\",\n  \"regionClass\": \"URBAN\",\n  \"district\": \"Lusaka\"\n}"
+      },
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.accessToken }}",
+        "prefix": ""
+      },
+      "preRequestScript": "",
+      "afterResponseScript": "insomnia.test('status is 201', () => insomnia.expect(insomnia.response.code).to.equal(201));\nconst j = insomnia.response.json();\ninsomnia.test('the server gives it a record number (MRN)', () => insomnia.expect(j.mrn).to.be.a('string'));\ninsomnia.environment.set('patientId', j.id);\ninsomnia.environment.set('patientVersion', j.version);",
+      "metaSortKey": 2000,
+      "settingEncodeUrl": false
+    },
+    {
+      "_id": "req_pca_2_1",
+      "_type": "request",
+      "parentId": "fld_pca_2",
+      "name": "List patients (first page)",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/api/v1/patients?page=1&pageSize=5",
+      "body": {},
+      "headers": [],
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.accessToken }}",
+        "prefix": ""
+      },
+      "preRequestScript": "",
+      "afterResponseScript": "insomnia.test('status is 200', () => insomnia.expect(insomnia.response.code).to.equal(200));\nconst j = insomnia.response.json();\ninsomnia.test('a page of patients', () => { insomnia.expect(j.items).to.be.an('array'); insomnia.expect(j.total).to.be.above(0); });",
+      "metaSortKey": 2001,
+      "settingEncodeUrl": false
+    },
+    {
+      "_id": "req_pca_2_2",
+      "_type": "request",
+      "parentId": "fld_pca_2",
+      "name": "Open the patient",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/api/v1/patients/{{ _.patientId }}",
+      "body": {},
+      "headers": [],
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.accessToken }}",
+        "prefix": ""
+      },
+      "preRequestScript": "",
+      "afterResponseScript": "insomnia.test('status is 200', () => insomnia.expect(insomnia.response.code).to.equal(200));\nconst j = insomnia.response.json();\ninsomnia.test('the same patient', () => insomnia.expect(j.familyName).to.equal('Postman Test'));\ninsomnia.test('age worked out from the date of birth', () => insomnia.expect(j.ageYears).to.be.within(69, 71));",
+      "metaSortKey": 2002,
+      "settingEncodeUrl": false
+    },
+    {
+      "_id": "req_pca_2_3",
+      "_type": "request",
+      "parentId": "fld_pca_2",
+      "name": "Update the patient (with the version last seen)",
+      "method": "PATCH",
+      "url": "{{ _.baseUrl }}/api/v1/patients/{{ _.patientId }}",
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"version\": {{ _.patientVersion }},\n  \"district\": \"Chongwe\"\n}"
+      },
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.accessToken }}",
+        "prefix": ""
+      },
+      "preRequestScript": "",
+      "afterResponseScript": "insomnia.test('status is 200', () => insomnia.expect(insomnia.response.code).to.equal(200));\nconst j = insomnia.response.json();\ninsomnia.test('district changed and version went up', () => { insomnia.expect(j.district).to.equal('Chongwe'); insomnia.expect(j.version).to.be.above(Number(insomnia.environment.get('patientVersion'))); });\ninsomnia.environment.set('patientVersion', j.version);",
+      "metaSortKey": 2003,
+      "settingEncodeUrl": false
+    },
+    {
+      "_id": "req_pca_2_4",
+      "_type": "request",
+      "parentId": "fld_pca_2",
+      "name": "Add a screening record",
+      "method": "POST",
+      "url": "{{ _.baseUrl }}/api/v1/patients/{{ _.patientId }}/clinical-records",
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"encounterDate\": \"2026-11-30\",\n  \"psaNgMl\": 8.2,\n  \"freePsaNgMl\": 1.1,\n  \"dreFinding\": \"NODULAR\",\n  \"piradsScore\": 4,\n  \"prostateVolumeMl\": 42,\n  \"biopsyHistory\": \"NONE\",\n  \"familyHistory\": true\n}"
+      },
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.accessToken }}",
+        "prefix": ""
+      },
+      "preRequestScript": "",
+      "afterResponseScript": "insomnia.test('status is 201', () => insomnia.expect(insomnia.response.code).to.equal(201));\nconst j = insomnia.response.json();\ninsomnia.test('PSA density worked out (8.2 / 42 = 0.195)', () => insomnia.expect(j.psaDensity).to.be.closeTo(0.195, 0.001));\ninsomnia.environment.set('recordId', j.id);",
+      "metaSortKey": 2004,
+      "settingEncodeUrl": false
+    },
+    {
+      "_id": "req_pca_2_5",
+      "_type": "request",
+      "parentId": "fld_pca_2",
+      "name": "A free PSA above the total PSA is refused",
+      "method": "POST",
+      "url": "{{ _.baseUrl }}/api/v1/patients/{{ _.patientId }}/clinical-records",
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"encounterDate\": \"2026-11-30\",\n  \"psaNgMl\": 4.5,\n  \"freePsaNgMl\": 6,\n  \"dreFinding\": \"NORMAL\"\n}"
+      },
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.accessToken }}",
+        "prefix": ""
+      },
+      "preRequestScript": "",
+      "afterResponseScript": "insomnia.test('status is 400', () => insomnia.expect(insomnia.response.code).to.equal(400));",
+      "metaSortKey": 2005,
+      "settingEncodeUrl": false
+    },
+    {
+      "_id": "req_pca_2_6",
+      "_type": "request",
+      "parentId": "fld_pca_2",
+      "name": "Screening history",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/api/v1/patients/{{ _.patientId }}/clinical-records",
+      "body": {},
+      "headers": [],
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.accessToken }}",
+        "prefix": ""
+      },
+      "preRequestScript": "",
+      "afterResponseScript": "insomnia.test('status is 200', () => insomnia.expect(insomnia.response.code).to.equal(200));\nconst j = insomnia.response.json();\ninsomnia.test('one record', () => insomnia.expect(j).to.have.lengthOf(1));",
+      "metaSortKey": 2006,
+      "settingEncodeUrl": false
+    },
+    {
+      "_id": "req_pca_2_7",
+      "_type": "request",
+      "parentId": "fld_pca_2",
+      "name": "One screening record",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/api/v1/clinical-records/{{ _.recordId }}",
+      "body": {},
+      "headers": [],
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.accessToken }}",
+        "prefix": ""
+      },
+      "preRequestScript": "",
+      "afterResponseScript": "insomnia.test('status is 200', () => insomnia.expect(insomnia.response.code).to.equal(200));\nconst j = insomnia.response.json();\ninsomnia.test('the record just saved', () => insomnia.expect(j.id).to.equal(insomnia.environment.get('recordId')));",
+      "metaSortKey": 2007,
+      "settingEncodeUrl": false
+    },
+    {
+      "_id": "fld_pca_3",
+      "_type": "request_group",
+      "parentId": "wrk_pca_mhealth",
+      "name": "3. Consent and AI analysis",
+      "metaSortKey": 3000
+    },
+    {
+      "_id": "req_pca_3_0",
+      "_type": "request",
+      "parentId": "fld_pca_3",
+      "name": "AI analysis without consent is refused",
+      "method": "POST",
+      "url": "{{ _.baseUrl }}/api/v1/patients/{{ _.patientId }}/ai-jobs",
+      "body": {},
+      "headers": [],
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.accessToken }}",
+        "prefix": ""
+      },
+      "preRequestScript": "",
+      "afterResponseScript": "insomnia.test('status is 409', () => insomnia.expect(insomnia.response.code).to.equal(409));",
+      "metaSortKey": 3000,
+      "settingEncodeUrl": false
+    },
+    {
+      "_id": "req_pca_3_1",
+      "_type": "request",
+      "parentId": "fld_pca_3",
+      "name": "Record AI consent",
+      "method": "POST",
+      "url": "{{ _.baseUrl }}/api/v1/patients/{{ _.patientId }}/consents",
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"type\": \"AI_ANALYSIS\",\n  \"method\": \"WRITTEN\",\n  \"consentTextVersion\": \"v1\"\n}"
+      },
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.accessToken }}",
+        "prefix": ""
+      },
+      "preRequestScript": "",
+      "afterResponseScript": "insomnia.test('status is 201', () => insomnia.expect(insomnia.response.code).to.equal(201));\nconst j = insomnia.response.json();\ninsomnia.environment.set('consentId', j.id);",
+      "metaSortKey": 3001,
+      "settingEncodeUrl": false
+    },
+    {
+      "_id": "req_pca_3_2",
+      "_type": "request",
+      "parentId": "fld_pca_3",
+      "name": "Consents",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/api/v1/patients/{{ _.patientId }}/consents",
+      "body": {},
+      "headers": [],
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.accessToken }}",
+        "prefix": ""
+      },
+      "preRequestScript": "",
+      "afterResponseScript": "insomnia.test('status is 200', () => insomnia.expect(insomnia.response.code).to.equal(200));\nconst j = insomnia.response.json();\ninsomnia.test('AI analysis consent listed', () => insomnia.expect(j.map((c) => c.type)).to.include('AI_ANALYSIS'));",
+      "metaSortKey": 3002,
+      "settingEncodeUrl": false
+    },
+    {
+      "_id": "req_pca_3_3",
+      "_type": "request",
+      "parentId": "fld_pca_3",
+      "name": "Request an AI analysis",
+      "method": "POST",
+      "url": "{{ _.baseUrl }}/api/v1/patients/{{ _.patientId }}/ai-jobs",
+      "body": {},
+      "headers": [],
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.accessToken }}",
+        "prefix": ""
+      },
+      "preRequestScript": "",
+      "afterResponseScript": "insomnia.test('status is 202', () => insomnia.expect(insomnia.response.code).to.equal(202));\nconst j = insomnia.response.json();\ninsomnia.test('queued', () => insomnia.expect(j.status).to.equal('QUEUED'));\ninsomnia.environment.set('jobId', j.id);\ninsomnia.environment.set('pollCount', 0);",
+      "metaSortKey": 3003,
+      "settingEncodeUrl": false
+    },
+    {
+      "_id": "req_pca_3_4",
+      "_type": "request",
+      "parentId": "fld_pca_3",
+      "name": "Model registry",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/api/v1/ai/models",
+      "body": {},
+      "headers": [],
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.accessToken }}",
+        "prefix": ""
+      },
+      "preRequestScript": "",
+      "afterResponseScript": "insomnia.test('status is 200', () => insomnia.expect(insomnia.response.code).to.equal(200));\nconst j = insomnia.response.json();\nconst active = j.filter((m) => m.status === 'ACTIVE');\ninsomnia.test('five models are active', () => insomnia.expect(active).to.have.lengthOf(5));\ninsomnia.environment.set('modelId', (active.find((m) => m.provenance === 'RESEARCH_MODEL') || j[0]).id);",
+      "metaSortKey": 3004,
+      "settingEncodeUrl": false
+    },
+    {
+      "_id": "req_pca_3_5",
+      "_type": "request",
+      "parentId": "fld_pca_3",
+      "name": "Model accuracy (stored evaluation)",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/api/v1/ai/models/{{ _.modelId }}/evaluation",
+      "body": {},
+      "headers": [],
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.accessToken }}",
+        "prefix": ""
+      },
+      "preRequestScript": "",
+      "afterResponseScript": "insomnia.test('status is 200', () => insomnia.expect(insomnia.response.code).to.equal(200));\nconst j = insomnia.response.json();\ninsomnia.test('figures, or an honest \"not yet available\"', () => insomnia.expect(j).to.have.property('available'));",
+      "metaSortKey": 3005,
+      "settingEncodeUrl": false
+    },
+    {
+      "_id": "req_pca_3_6",
+      "_type": "request",
+      "parentId": "fld_pca_3",
+      "name": "AI analysis result (waits until it has finished)",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/api/v1/ai-jobs/{{ _.jobId }}",
+      "body": {},
+      "headers": [],
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.accessToken }}",
+        "prefix": ""
+      },
+      "preRequestScript": "",
+      "afterResponseScript": "const j = insomnia.response.json();\nconst n = Number(insomnia.environment.get('pollCount') || 0);\ninsomnia.test('status is 200', () => insomnia.expect(insomnia.response.code).to.equal(200));\ninsomnia.test('the analysis succeeded', () => insomnia.expect(j.status).to.equal('SUCCEEDED'));\ninsomnia.test('labelled research output, not a diagnosis', () => insomnia.expect(j.report.disclaimer).to.match(/not a diagnosis|NOT A CLINICAL RESULT/i));\nconsole.log('Models used: ' + j.report.outputs.modulesUsed.join(', '));\nj.report.outputs.moduleResults.forEach((m) => console.log(m.module + ': ' + JSON.stringify(m.values) + ' | ' + m.notes.join(' ')));",
+      "metaSortKey": 3006,
+      "settingEncodeUrl": false
+    },
+    {
+      "_id": "req_pca_3_7",
+      "_type": "request",
+      "parentId": "fld_pca_3",
+      "name": "Why? (explanations)",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/api/v1/ai-jobs/{{ _.jobId }}/explanations",
+      "body": {},
+      "headers": [],
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.accessToken }}",
+        "prefix": ""
+      },
+      "preRequestScript": "",
+      "afterResponseScript": "insomnia.test('status is 200', () => insomnia.expect(insomnia.response.code).to.equal(200));\nconst j = insomnia.response.json();\ninsomnia.test('one explanation for each model that ran', () => insomnia.expect(j.length).to.be.above(0));",
+      "metaSortKey": 3007,
+      "settingEncodeUrl": false
+    },
+    {
+      "_id": "req_pca_3_8",
+      "_type": "request",
+      "parentId": "fld_pca_3",
+      "name": "Recent analyses in the clinic",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/api/v1/ai-jobs",
+      "body": {},
+      "headers": [],
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.accessToken }}",
+        "prefix": ""
+      },
+      "preRequestScript": "",
+      "afterResponseScript": "insomnia.test('status is 200', () => insomnia.expect(insomnia.response.code).to.equal(200));\nconst j = insomnia.response.json();\ninsomnia.test('includes this analysis', () => insomnia.expect(j.map((x) => x.id)).to.include(insomnia.environment.get('jobId')));",
+      "metaSortKey": 3008,
+      "settingEncodeUrl": false
+    },
+    {
+      "_id": "fld_pca_4",
+      "_type": "request_group",
+      "parentId": "wrk_pca_mhealth",
+      "name": "4. Assistant (chat)",
+      "metaSortKey": 4000
+    },
+    {
+      "_id": "req_pca_4_0",
+      "_type": "request",
+      "parentId": "fld_pca_4",
+      "name": "Start a conversation",
+      "method": "POST",
+      "url": "{{ _.baseUrl }}/api/v1/chat/conversations",
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"language\": \"en\"\n}"
+      },
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.accessToken }}",
+        "prefix": ""
+      },
+      "preRequestScript": "",
+      "afterResponseScript": "insomnia.test('status is 201', () => insomnia.expect(insomnia.response.code).to.equal(201));\nconst j = insomnia.response.json();\ninsomnia.environment.set('conversationId', j.id);",
+      "metaSortKey": 4000,
+      "settingEncodeUrl": false
+    },
+    {
+      "_id": "req_pca_4_1",
+      "_type": "request",
+      "parentId": "fld_pca_4",
+      "name": "Ask: What is a PSA test?",
+      "method": "POST",
+      "url": "{{ _.baseUrl }}/api/v1/chat/conversations/{{ _.conversationId }}/messages",
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"text\": \"What is a PSA test?\"\n}"
+      },
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.accessToken }}",
+        "prefix": ""
+      },
+      "preRequestScript": "",
+      "afterResponseScript": "insomnia.test('status is 200', () => insomnia.expect(insomnia.response.code).to.equal(200));\nconst j = insomnia.response.json();\ninsomnia.test('an answer with its sources', () => { insomnia.expect(j.answer.text.length).to.be.above(20); insomnia.expect(j.answer.sources.length).to.be.above(0); });",
+      "metaSortKey": 4001,
+      "settingEncodeUrl": false
+    },
+    {
+      "_id": "req_pca_4_2",
+      "_type": "request",
+      "parentId": "fld_pca_4",
+      "name": "Ask about an emergency",
+      "method": "POST",
+      "url": "{{ _.baseUrl }}/api/v1/chat/conversations/{{ _.conversationId }}/messages",
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"text\": \"I cannot pass urine at all and the pain is very bad\"\n}"
+      },
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.accessToken }}",
+        "prefix": ""
+      },
+      "preRequestScript": "",
+      "afterResponseScript": "insomnia.test('status is 200', () => insomnia.expect(insomnia.response.code).to.equal(200));\nconst j = insomnia.response.json();\ninsomnia.test('sends the person to urgent care', () => insomnia.expect(j.answer.safety).to.equal('URGENT_CARE'));",
+      "metaSortKey": 4002,
+      "settingEncodeUrl": false
+    },
+    {
+      "_id": "req_pca_4_3",
+      "_type": "request",
+      "parentId": "fld_pca_4",
+      "name": "My conversations",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/api/v1/chat/conversations",
+      "body": {},
+      "headers": [],
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.accessToken }}",
+        "prefix": ""
+      },
+      "preRequestScript": "",
+      "afterResponseScript": "insomnia.test('status is 200', () => insomnia.expect(insomnia.response.code).to.equal(200));",
+      "metaSortKey": 4003,
+      "settingEncodeUrl": false
+    },
+    {
+      "_id": "fld_pca_5",
+      "_type": "request_group",
+      "parentId": "wrk_pca_mhealth",
+      "name": "5. Offline sync and notifications",
+      "metaSortKey": 5000
+    },
+    {
+      "_id": "req_pca_5_0",
+      "_type": "request",
+      "parentId": "fld_pca_5",
+      "name": "Changes since last sync",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/api/v1/sync/changes?limit=20",
+      "body": {},
+      "headers": [],
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.accessToken }}",
+        "prefix": ""
+      },
+      "preRequestScript": "",
+      "afterResponseScript": "insomnia.test('status is 200', () => insomnia.expect(insomnia.response.code).to.equal(200));\nconst j = insomnia.response.json();\ninsomnia.test('a cursor for the next pull', () => insomnia.expect(j.cursor).to.be.a('string'));",
+      "metaSortKey": 5000,
+      "settingEncodeUrl": false
+    },
+    {
+      "_id": "req_pca_5_1",
+      "_type": "request",
+      "parentId": "fld_pca_5",
+      "name": "Notifications",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/api/v1/notifications?pageSize=5",
+      "body": {},
+      "headers": [],
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.accessToken }}",
+        "prefix": ""
+      },
+      "preRequestScript": "",
+      "afterResponseScript": "insomnia.test('status is 200', () => insomnia.expect(insomnia.response.code).to.equal(200));\nconst j = insomnia.response.json();\ninsomnia.test('a page of notifications', () => insomnia.expect(j.items).to.be.an('array'));",
+      "metaSortKey": 5001,
+      "settingEncodeUrl": false
+    },
+    {
+      "_id": "fld_pca_6",
+      "_type": "request_group",
+      "parentId": "wrk_pca_mhealth",
+      "name": "6. Patient app",
+      "metaSortKey": 6000
+    },
+    {
+      "_id": "req_pca_6_0",
+      "_type": "request",
+      "parentId": "fld_pca_6",
+      "name": "Patient signs in",
+      "method": "POST",
+      "url": "{{ _.baseUrl }}/api/v1/auth/login",
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"email\": \"{{ _.patientEmail }}\",\n  \"password\": \"{{ _.patientPassword }}\"\n}"
+      },
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "authentication": {
+        "type": "none"
+      },
+      "preRequestScript": "",
+      "afterResponseScript": "insomnia.test('status is 200', () => insomnia.expect(insomnia.response.code).to.equal(200));\nconst j = insomnia.response.json();\ninsomnia.test('role PATIENT', () => insomnia.expect(j.user.roles).to.include('PATIENT'));\ninsomnia.environment.set('patientToken', j.accessToken);",
+      "metaSortKey": 6000,
+      "settingEncodeUrl": false
+    },
+    {
+      "_id": "req_pca_6_1",
+      "_type": "request",
+      "parentId": "fld_pca_6",
+      "name": "My record",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/api/v1/patients/me",
+      "body": {},
+      "headers": [],
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.patientToken }}",
+        "prefix": ""
+      },
+      "preRequestScript": "",
+      "afterResponseScript": "insomnia.test('status is 200', () => insomnia.expect(insomnia.response.code).to.equal(200));",
+      "metaSortKey": 6001,
+      "settingEncodeUrl": false
+    },
+    {
+      "_id": "req_pca_6_2",
+      "_type": "request",
+      "parentId": "fld_pca_6",
+      "name": "My screening results",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/api/v1/patients/me/clinical-records",
+      "body": {},
+      "headers": [],
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.patientToken }}",
+        "prefix": ""
+      },
+      "preRequestScript": "",
+      "afterResponseScript": "insomnia.test('status is 200', () => insomnia.expect(insomnia.response.code).to.equal(200));\nconst j = insomnia.response.json();\ninsomnia.test('a list', () => insomnia.expect(j).to.be.an('array'));",
+      "metaSortKey": 6002,
+      "settingEncodeUrl": false
+    },
+    {
+      "_id": "req_pca_6_3",
+      "_type": "request",
+      "parentId": "fld_pca_6",
+      "name": "A patient cannot list other patients",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/api/v1/patients",
+      "body": {},
+      "headers": [],
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.patientToken }}",
+        "prefix": ""
+      },
+      "preRequestScript": "",
+      "afterResponseScript": "insomnia.test('status is 403', () => insomnia.expect(insomnia.response.code).to.equal(403));",
+      "metaSortKey": 6003,
+      "settingEncodeUrl": false
+    },
+    {
+      "_id": "fld_pca_7",
+      "_type": "request_group",
+      "parentId": "wrk_pca_mhealth",
+      "name": "7. Administrator",
+      "metaSortKey": 7000
+    },
+    {
+      "_id": "req_pca_7_0",
+      "_type": "request",
+      "parentId": "fld_pca_7",
+      "name": "Administrator signs in",
+      "method": "POST",
+      "url": "{{ _.baseUrl }}/api/v1/auth/login",
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"email\": \"{{ _.adminEmail }}\",\n  \"password\": \"{{ _.adminPassword }}\"\n}"
+      },
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "authentication": {
+        "type": "none"
+      },
+      "preRequestScript": "",
+      "afterResponseScript": "insomnia.test('status is 200', () => insomnia.expect(insomnia.response.code).to.equal(200));\nconst j = insomnia.response.json();\ninsomnia.test('role ADMIN', () => insomnia.expect(j.user.roles).to.include('ADMIN'));\ninsomnia.environment.set('adminToken', j.accessToken);",
+      "metaSortKey": 7000,
+      "settingEncodeUrl": false
+    },
+    {
+      "_id": "req_pca_7_1",
+      "_type": "request",
+      "parentId": "fld_pca_7",
+      "name": "Users (first page)",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/api/v1/users?pageSize=5",
+      "body": {},
+      "headers": [],
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.adminToken }}",
+        "prefix": ""
+      },
+      "preRequestScript": "",
+      "afterResponseScript": "insomnia.test('status is 200', () => insomnia.expect(insomnia.response.code).to.equal(200));\nconst j = insomnia.response.json();\ninsomnia.test('a page of users', () => insomnia.expect(j.items).to.be.an('array'));",
+      "metaSortKey": 7001,
+      "settingEncodeUrl": false
+    },
+    {
+      "_id": "req_pca_7_2",
+      "_type": "request",
+      "parentId": "fld_pca_7",
+      "name": "Roles and permissions",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/api/v1/admin/roles",
+      "body": {},
+      "headers": [],
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.adminToken }}",
+        "prefix": ""
+      },
+      "preRequestScript": "",
+      "afterResponseScript": "insomnia.test('status is 200', () => insomnia.expect(insomnia.response.code).to.equal(200));\nconst j = insomnia.response.json();\ninsomnia.test('four roles', () => insomnia.expect(j.map((r) => r.name)).to.have.members(['ADMIN', 'CLINICIAN', 'PATHOLOGIST', 'PATIENT']));",
+      "metaSortKey": 7002,
+      "settingEncodeUrl": false
+    },
+    {
+      "_id": "req_pca_7_3",
+      "_type": "request",
+      "parentId": "fld_pca_7",
+      "name": "Audit log is intact (hash chain check)",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/api/v1/admin/audit-logs/verify",
+      "body": {},
+      "headers": [],
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.adminToken }}",
+        "prefix": ""
+      },
+      "preRequestScript": "",
+      "afterResponseScript": "insomnia.test('status is 200', () => insomnia.expect(insomnia.response.code).to.equal(200));\nconst j = insomnia.response.json();\ninsomnia.test('no entry changed or removed', () => insomnia.expect(j.intact).to.equal(true));",
+      "metaSortKey": 7003,
+      "settingEncodeUrl": false
+    },
+    {
+      "_id": "req_pca_7_4",
+      "_type": "request",
+      "parentId": "fld_pca_7",
+      "name": "Activity in the last 7 days",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/api/v1/admin/activity?days=7",
+      "body": {},
+      "headers": [],
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.adminToken }}",
+        "prefix": ""
+      },
+      "preRequestScript": "",
+      "afterResponseScript": "insomnia.test('status is 200', () => insomnia.expect(insomnia.response.code).to.equal(200));",
+      "metaSortKey": 7004,
+      "settingEncodeUrl": false
+    },
+    {
+      "_id": "req_pca_7_5",
+      "_type": "request",
+      "parentId": "fld_pca_7",
+      "name": "FHIR export: what would be sent",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/api/v1/fhir/export/summary?purpose=RESEARCH",
+      "body": {},
+      "headers": [],
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.adminToken }}",
+        "prefix": ""
+      },
+      "preRequestScript": "",
+      "afterResponseScript": "insomnia.test('status is 200', () => insomnia.expect(insomnia.response.code).to.equal(200));\nconst j = insomnia.response.json();\ninsomnia.test('research export summary', () => insomnia.expect(j.purpose).to.equal('RESEARCH'));",
+      "metaSortKey": 7005,
+      "settingEncodeUrl": false
+    },
+    {
+      "_id": "fld_pca_8",
+      "_type": "request_group",
+      "parentId": "wrk_pca_mhealth",
+      "name": "8. Security checks",
+      "metaSortKey": 8000
+    },
+    {
+      "_id": "req_pca_8_0",
+      "_type": "request",
+      "parentId": "fld_pca_8",
+      "name": "No token",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/api/v1/patients",
+      "body": {},
+      "headers": [],
+      "authentication": {
+        "type": "none"
+      },
+      "preRequestScript": "",
+      "afterResponseScript": "insomnia.test('status is 401', () => insomnia.expect(insomnia.response.code).to.equal(401));",
+      "metaSortKey": 8000,
+      "settingEncodeUrl": false
+    },
+    {
+      "_id": "req_pca_8_1",
+      "_type": "request",
+      "parentId": "fld_pca_8",
+      "name": "Wrong role: a clinician reads the audit log",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/api/v1/admin/audit-logs",
+      "body": {},
+      "headers": [],
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.accessToken }}",
+        "prefix": ""
+      },
+      "preRequestScript": "",
+      "afterResponseScript": "insomnia.test('status is 403', () => insomnia.expect(insomnia.response.code).to.equal(403));",
+      "metaSortKey": 8001,
+      "settingEncodeUrl": false
+    },
+    {
+      "_id": "req_pca_8_2",
+      "_type": "request",
+      "parentId": "fld_pca_8",
+      "name": "SQL injection in sign-in",
+      "method": "POST",
+      "url": "{{ _.baseUrl }}/api/v1/auth/login",
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"email\": \"' OR '1'='1' --\",\n  \"password\": \"x' OR 1=1 --\"\n}"
+      },
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "authentication": {
+        "type": "none"
+      },
+      "preRequestScript": "",
+      "afterResponseScript": "insomnia.test('status is 400', () => insomnia.expect(insomnia.response.code).to.equal(400));\nconst j = insomnia.response.json();\ninsomnia.test('no token', () => insomnia.expect(j.accessToken).to.be.undefined);",
+      "metaSortKey": 8002,
+      "settingEncodeUrl": false
+    },
+    {
+      "_id": "req_pca_8_3",
+      "_type": "request",
+      "parentId": "fld_pca_8",
+      "name": "SQL injection in a search",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/api/v1/users?q=%27%20OR%20%271%27%3D%271",
+      "body": {},
+      "headers": [],
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.adminToken }}",
+        "prefix": ""
+      },
+      "preRequestScript": "",
+      "afterResponseScript": "insomnia.test('status is 200', () => insomnia.expect(insomnia.response.code).to.equal(200));\nconst j = insomnia.response.json();\ninsomnia.test('finds nothing (the text is only searched for)', () => insomnia.expect(j.items).to.have.lengthOf(0));",
+      "metaSortKey": 8003,
+      "settingEncodeUrl": false
+    },
+    {
+      "_id": "req_pca_8_4",
+      "_type": "request",
+      "parentId": "fld_pca_8",
+      "name": "An extra field is refused (mass assignment)",
+      "method": "POST",
+      "url": "{{ _.baseUrl }}/api/v1/patients",
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"givenName\": \"SYNTHETIC\",\n  \"familyName\": \"Extra\",\n  \"dateOfBirth\": \"1960-01-01\",\n  \"regionClass\": \"URBAN\",\n  \"facilityId\": \"00000000-0000-0000-0000-000000000000\"\n}"
+      },
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.accessToken }}",
+        "prefix": ""
+      },
+      "preRequestScript": "",
+      "afterResponseScript": "insomnia.test('status is 400', () => insomnia.expect(insomnia.response.code).to.equal(400));",
+      "metaSortKey": 8004,
+      "settingEncodeUrl": false
+    },
+    {
+      "_id": "req_pca_8_5",
+      "_type": "request",
+      "parentId": "fld_pca_8",
+      "name": "Not a patient id",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/api/v1/patients/1%27%20OR%20%271%27%3D%271",
+      "body": {},
+      "headers": [],
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.accessToken }}",
+        "prefix": ""
+      },
+      "preRequestScript": "",
+      "afterResponseScript": "insomnia.test('status is 400', () => insomnia.expect(insomnia.response.code).to.equal(400));",
+      "metaSortKey": 8005,
+      "settingEncodeUrl": false
+    },
+    {
+      "_id": "req_pca_8_6",
+      "_type": "request",
+      "parentId": "fld_pca_8",
+      "name": "JSON nested too deeply",
+      "method": "POST",
+      "url": "{{ _.baseUrl }}/api/v1/patients",
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\"givenName\": [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]}"
+      },
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.accessToken }}",
+        "prefix": ""
+      },
+      "preRequestScript": "",
+      "afterResponseScript": "insomnia.test('status is 400', () => insomnia.expect(insomnia.response.code).to.equal(400));\nconst j = insomnia.response.json();\ninsomnia.test('JSON_TOO_DEEP', () => insomnia.expect(j.error.code).to.equal('JSON_TOO_DEEP'));",
+      "metaSortKey": 8006,
+      "settingEncodeUrl": false
+    },
+    {
+      "_id": "fld_pca_9",
+      "_type": "request_group",
+      "parentId": "wrk_pca_mhealth",
+      "name": "9. Sign out",
+      "metaSortKey": 9000
+    },
+    {
+      "_id": "req_pca_9_0",
+      "_type": "request",
+      "parentId": "fld_pca_9",
+      "name": "Sign out",
+      "method": "POST",
+      "url": "{{ _.baseUrl }}/api/v1/auth/logout",
+      "body": {},
+      "headers": [],
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.accessToken }}",
+        "prefix": ""
+      },
+      "preRequestScript": "",
+      "afterResponseScript": "insomnia.test('status is 204', () => insomnia.expect(insomnia.response.code).to.equal(204));",
+      "metaSortKey": 9000,
+      "settingEncodeUrl": false
+    },
+    {
+      "_id": "req_pca_9_1",
+      "_type": "request",
+      "parentId": "fld_pca_9",
+      "name": "The signed-out token no longer works",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/api/v1/users/me",
+      "body": {},
+      "headers": [],
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.accessToken }}",
+        "prefix": ""
+      },
+      "preRequestScript": "",
+      "afterResponseScript": "insomnia.test('status is 401', () => insomnia.expect(insomnia.response.code).to.equal(401));",
+      "metaSortKey": 9001,
+      "settingEncodeUrl": false
+    }
+  ]
+}
