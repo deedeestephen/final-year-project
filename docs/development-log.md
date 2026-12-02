@@ -1611,3 +1611,13 @@ The owner asked for a check of the databases, the phone app on the emulator, the
 **Noticed:** with the emulator, Android Studio, Gradle and the AI models all in memory, the emulator closed once during a test run, and one backend start failed inside dev-up's 80-second wait. Both worked when started again. The dev database holds about 45 throwaway `e2e-…` accounts from test runs; they are synthetic and harmless.
 
 **Checks:** AI service 147 passed, 1 skipped (ruff, format, mypy clean); backend AI unit tests 16 and AI database tests 16 (new: registry status, accuracy without MRI), eslint and tsc clean; on-device test 4 passed.
+
+## 2026-12-02: attack probes, a 500 fixed, and the load test again
+
+The owner asked how the system copes with SQL injection, attempts to crash it, and heavy use, and which architecture it follows.
+
+- **Attack probes:** 61 probes against a second local backend (port 3100, same database, normal limits, its own in-memory limiter, so the owner's running system was not throttled); the list is in [security.md](security.md). 58 passed at once; one expectation was mine (a record-number search with SQL in it is refused with 400, which is right).
+- **Fixed: deeply nested JSON gave a 500.** A body nested 20,000 to 100,000 levels deep (still under the size limit) overflowed the validation pipe's recursive `stripProtoKeys`. Each attempt took about 37 ms and the server kept serving, but it should be a refusal. `rejectDeepJson` (body-parser `verify`) now refuses JSON nested more than 32 levels with `400 JSON_TOO_DEEP` before it is parsed; brackets inside strings do not count. After the fix: 61 of 61.
+- **Load test** (`npm run perf`): 8 of 8 stages, 0 errors. With the installed databases the main run's P95 fell from 156 ms to 27 ms and the stress stage doubled to 256 requests a second; bulk sync fell from 18.3 s to 4.8 s per phone ([performance.md](performance.md)). Under Git Bash, Jest crashed at start twice with 0xC0000409 (`npm run perf` showed 127); run from PowerShell, with Git's `mingw64\bin` on PATH for openssl, it worked.
+
+**Checks:** backend gateway unit tests 83 (new: depth guard and its error code), end-to-end 21 (new: `JSON_TOO_DEEP`), eslint and tsc clean, build ok; the live backend was restarted and answers `JSON_TOO_DEEP`.

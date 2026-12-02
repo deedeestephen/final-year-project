@@ -115,5 +115,12 @@ function fromBodyParser(err: unknown): ErrorBody | undefined {
       message: 'Request body is not valid JSON',
     };
   }
+  if (type === 'entity.too.deep') {
+    return {
+      status: 400,
+      code: 'JSON_TOO_DEEP',
+      message: 'Request body is nested too deeply',
+    };
+  }
   return undefined;
 }
