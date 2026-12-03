@@ -291,7 +291,67 @@ At article level, the results did not change: 18 of 18 on the quality set, 20 of
 
 ![Figure 4.24](../report/img/code-db-audit-chain.png)
 
-Figures 4.6, 4.10 and 4.14 also serve this objective. Objective 4 of the proposal is data collection and model training. The prototype contains no training code. The models were trained by the owner on public data, outside the repository, and were then installed and tested as described in section 4.3.5.
+Figures 4.6, 4.10 and 4.14 also serve this objective. Objective 4 of the proposal is data collection and model training. The repository holds no training code, only the installer with pinned checksums, the stored evaluations and the figures in the December 2026 evidence below. The models were trained by the owner on public data, outside the repository, and were then installed and tested as described in section 4.3.5.
+
+### Evidence added in December 2026
+
+On 3 December 2026 the owner added pictures of the trained models, the databases, the API and the load tests (`docs/report-figures.md`, section 4.5). They are real output of the system, and the inputs are synthetic.
+
+**The trained models.** Figure 4.25 shows the AUC of each model with its 95 per cent range. The values come from out-of-fold cross-validation on PI-CAI (1,500 MRI exams) and PANDA (10,614 biopsy slides): U-Net 0.69, ResNet-50 0.79, the clinical ANN 0.87 with PI-RADS and 0.71 without, the slide model 0.90, and XGBoost 0.87 with MRI and 0.74 without. Figure 4.26 shows the same models hospital by hospital. The report adds "interpret with care" when the spread is more than 0.05. These are internal figures from Dutch data, with settings chosen on the same data, so they may be slightly optimistic. They say nothing about Zambian patients or scanners.
+
+![Figure 4.25: How accurate the five trained models are (chart)](../report/img/chart-model-auc.png)
+
+![Figure 4.26: The same models, hospital by hospital (chart)](../report/img/chart-model-hospitals.png)
+
+Figure 4.27 shows the fusion step, which gives a combined score and no percentage while the saved model's scores are squeezed. Figure 4.28 shows Model 4 preparing and grading a biopsy slide, and Figure 4.29 shows that slides are de-identified before the AI sees them. Figure 4.30 shows the backend's job runner, which joins the AI service, MongoDB, PostgreSQL and the audit log in one step. Figure 4.31 shows that the report gives the accuracy of the version that ran, with or without MRI. One known fault remains in that line: for the slide model it reads "on 10614 exams", although the model was tested on biopsy slides, and large counts have no thousands separator (`ai_screens.dart`). It was noticed on 3 December 2026 and not fixed.
+
+![Figure 4.27: The fusion step: a combined score, and no percentage while the saved model is squeezed](../report/img/code-ai-fusion-score.png)
+
+![Figure 4.28: Model 4: preparing a biopsy slide and grading it](../report/img/code-ai-slide-grade.png)
+
+![Figure 4.29: Slides are de-identified before the AI sees them](../report/img/code-backend-slide-deidentify.png)
+
+![Figure 4.30: The backend's job runner: AI service, MongoDB, PostgreSQL and the audit log in one step](../report/img/code-backend-ai-run.png)
+
+![Figure 4.31: The report shows the accuracy of the version that ran (with or without MRI)](../report/img/code-backend-accuracy-without-mri.png)
+
+**The backend pipeline and the databases.** Figure 4.32 follows one AI analysis through the backend, step by step. Figures 4.33 to 4.36 show PostgreSQL (the main tables and their row counts, the model registry with the newest analyses, and the audit log's hash chain) and MongoDB (the collections, their validators and the newest AI report).
+
+![Figure 4.32: One AI analysis through the backend, step by step (real run)](../report/img/term-pipeline.png)
+
+![Figure 4.33: PostgreSQL: the main tables and their row counts](../report/img/term-db-counts.png)
+
+![Figure 4.34: PostgreSQL: the AI model registry and the newest analyses](../report/img/term-db-ai.png)
+
+![Figure 4.35: PostgreSQL: the audit log's hash chain, row by row](../report/img/term-db-audit.png)
+
+![Figure 4.36: MongoDB: the collections, their validators and the newest AI report](../report/img/term-db-mongo.png)
+
+**Testing the API.** The Postman collection was run by Newman 6.2.3 against the running system on 3 December 2026, with three throwaway accounts. All 48 requests and 86 checks passed, in 8.0 s. Passwords and tokens were removed from everything saved. Figure 4.37 gives the summary, Figure 4.38 every request with its answer and checks, Figure 4.39 the time of each request, Figure 4.40 the AI result as the API returns it, and Figure 4.41 the collection's security checks (SQL injection, roles and deep JSON). The Insomnia file was checked for script syntax only and was not run. The Postman and Insomnia windows themselves were not captured.
+
+![Figure 4.37: The Postman collection run by Newman: summary](../report/img/api-run-summary.png)
+
+![Figure 4.38: Every request, its answer and its checks](../report/img/api-run-requests.png)
+
+![Figure 4.39: How long each request took (chart)](../report/img/chart-api.png)
+
+![Figure 4.40: The AI result as the API returns it](../report/img/api-ai-result.png)
+
+![Figure 4.41: The collection's security checks (SQL injection, roles, deep JSON)](../report/img/code-api-collection.png)
+
+**Speed, load and attack tests.** Figure 4.42 compares the load test of September and December, and Figure 4.43 the 1,000 sign-ins before and after the fix. Figure 4.44 shows the rush test, Figure 4.45 the fix (password checks may use only 3 of the 4 worker threads), and Figure 4.46 the fix from the attack tests (JSON nested too deeply is refused). Figure 4.47 charts the automated tests in each part. The numbers are those in section 4.3.
+
+![Figure 4.42: The load test, September and December (chart)](../report/img/chart-speed.png)
+
+![Figure 4.43: 1,000 sign-ins at the same moment, before and after the fix (chart)](../report/img/chart-rush.png)
+
+![Figure 4.44: The rush test](../report/img/code-perf-rush.png)
+
+![Figure 4.45: The fix: password checks may use only 3 of the 4 worker threads](../report/img/code-backend-password-gate.png)
+
+![Figure 4.46: The fix from the attack tests: JSON nested too deeply is refused](../report/img/code-backend-deep-json.png)
+
+![Figure 4.47: Automated tests in each part (chart)](../report/img/chart-tests.png)
 
 ## 4.5 Chapter summary
 

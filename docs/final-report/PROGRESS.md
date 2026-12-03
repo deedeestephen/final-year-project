@@ -2,13 +2,13 @@ ALL DONE
 
 # Report draft: summary for the student (written 2 December 2026, updated at the second sync)
 
-**Last synced with main:** `8aa2504` (2 Dec evening: rush test of 1,000 sign-ins and the thread-pool fix added to section 4.3.3, backend unit tests 356 in Table 4.3, survey and Postman collections added to the conclusion. Previously `08183a0`: 2 Dec: 61 attack probes, `JSON_TOO_DEEP` fix, load test repeated; added to sections 4.3.2 to 4.3.4, NFR-05 and the conclusion. Previously `14b7e3e`) (branch started from it; no earlier draft existed on origin, so the whole draft was written in one run from the repository docs and the proposal).
+**Last synced with main:** `52188d2` (3 Dec: operations manual and figures redone; Figures 3.40 to 3.42 and 4.25 to 4.47 added to chapters 3 and 4 as a new 'Evidence added in December 2026' section; Figure 3.3 text updated, because the diagram now shows the trained models; known `10614 exams` display fault noted in 4.4). Previously `8aa2504` (2 Dec evening: rush test of 1,000 sign-ins and the thread-pool fix added to section 4.3.3, backend unit tests 356 in Table 4.3, survey and Postman collections added to the conclusion. Previously `08183a0`: 2 Dec: 61 attack probes, `JSON_TOO_DEEP` fix, load test repeated; added to sections 4.3.2 to 4.3.4, NFR-05 and the conclusion. Previously `14b7e3e`) (branch started from it; no earlier draft existed on origin, so the whole draft was written in one run from the repository docs and the proposal).
 
 ## What was done
-The report draft is in this folder: `00-front-matter.md` to `06-references.md`, built into `PCa-mHealth-final-report-draft.docx` with `python docs/final-report/build_report.py` (74 figures, 18 tables, 90 headings in the Word file). Facts follow the latest `main`: ADR-013 (MedCPT chooses the article, keywords the section), ADR-015 (trained research models), the 2 October review fixes, and the latest recorded test counts. Figure numbers and captions follow `docs/report-figures.md`.
+The report draft is in this folder: `00-front-matter.md` to `06-references.md`, built into `PCa-mHealth-final-report-draft.docx` with `python docs/final-report/build_report.py` (see the count in the last run below). Facts follow the latest `main`: ADR-013 (MedCPT chooses the article, keywords the section), ADR-015 (trained research models), the 2 October review fixes, and the latest recorded test counts. Figure numbers and captions follow `docs/report-figures.md`.
 
 ## Word count (prose only, without tables, captions and figure lines)
-Ch 1: ~1,440 · Ch 2: ~2,990 · Ch 3: ~4,310 · Ch 4: ~5,210 · Ch 5: ~1,790 · Total chapters 1 to 5: ~15,730 (about 17,600 with tables). Chapter 4 is the longest; it is the first place to cut.
+Ch 1: ~1,400 · Ch 2: ~2,860 · Ch 3: ~4,340 · Ch 4: ~6,140 · Ch 5: ~1,830 · Total chapters 1 to 5: ~16,550 (3 Dec count, prose without tables, captions and figure lines). The extra ~800 words are the new December evidence section in chapter 4; chapter 4 is the first place to cut if the length limit is tight.
 
 ## Placeholders you must fill
 [STUDENT NAME], [STUDENT NUMBER], [SUPERVISOR], [SUBMISSION DATE], [DECLARATION - student to sign], [ACKNOWLEDGEMENTS - student to write], and `[PLACEHOLDER: UAT results]` in section 4.3.6 (the user acceptance test and SUS were not carried out; ethics approval is needed). The contents and lists of figures and tables are fields to update in Word.
@@ -33,3 +33,11 @@ Removed as uncited (still in the proposal): Anderson 2010, Chen 2019, Kingma 201
 - Item D: tightening done by writing to length; no second pass.
 - Item E: only a script check (figures and tables mentioned exist; no duplicates). British English, abbreviations (33 listed in front matter, not checked against use) and "no claim without a source" were not reviewed line by line. The student should read the whole draft.
 - Citation check (B) was by script; Jin et al. (2023) and the two usability references were added to the list from repo mentions.
+
+9. **Admin website tests:** the operations manual (12.1) says 81 (1 October); the development log and Table 4.3 say 82.
+10. **Report accuracy line:** development log of 3 Dec says the slide model's line reads 'on 10614 exams'; the report states this as a known, unfixed fault.
+11. **Figure captions:** `report-figures.md` still labels the Section 4.4 code pictures 4.1 to 4.24 with bare numbers; captions for 4.12 to 4.14 therefore stay plain.
+
+## Run of 3 December 2026 (third sync)
+- Item A redone: merged `52188d2`; added the new figures and text. Word file rebuilt and read back: 91 headings, 110 figures, 18 tables.
+- Items C (network blocked earlier; not retried successfully) and the other items stand as before.

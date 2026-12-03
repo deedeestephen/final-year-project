@@ -119,7 +119,7 @@ Figure 3.2 is the context diagram. It shows the platform as a single process wit
 
 ![Figure 3.2: Context diagram (DFD level 0)](../report/figures/context-diagram.png)
 
-Figure 3.3 opens the platform into eight processes: authentication, account administration, patient and consent capture, scan and slide management, AI analysis, education and questions, export, and audit. It also shows eight data stores, D1 to D8. The phone's encrypted database (D8) is a store of its own because offline work saves there first. In the diagram, process 5.0 is labelled with mock models. That label describes the fallback; with the model files installed the same process runs the research models.
+Figure 3.3 opens the platform into eight processes: authentication, account administration, patient and consent capture, scan and slide management, AI analysis, education and questions, export, and audit. It also shows eight data stores, D1 to D8. The phone's encrypted database (D8) is a store of its own because offline work saves there first. Process 5.0 runs the trained research models; labelled mock models remain only as a fallback for tests (the diagram was redrawn on 3 December 2026 to say so).
 
 ![Figure 3.3: Data flow diagram, level 1](../report/figures/dfd-level-1.png)
 
@@ -329,6 +329,38 @@ Figure 3.39 shows the admin website: the dashboard, the accounts list and the de
 ![Figure 3.39 (continued): The accounts list](../report/img/admin-users.png)
 
 ![Figure 3.39 (continued): Delete this account?](../report/img/admin-delete.png)
+
+Figure 3.40 shows the five trained models in the AI service: what each model reads, what it gives, and how the fusion joins them (ADR-015).
+
+![Figure 3.40: Component diagram: the five trained models in the AI service](../report/figures/component-ai-models.png)
+
+Figure 3.41 shows the clinician's screens on the emulator, with a throwaway synthetic clinician and a synthetic patient: the patient's record, a screening record with symptoms, the symptoms on the screening form, consent, the uploaded MRI exam and slide, and the adding of an MRI volume with its sequence.
+
+![Figure 3.41: Interface design: the clinician's screens (emulator)](../report/img/app-patient-detail-device.jpg)
+
+![Figure 3.41 (continued): Screening record](../report/img/app-screening-record-device.jpg)
+
+![Figure 3.41 (continued): Symptoms](../report/img/app-form-symptoms-device.jpg)
+
+![Figure 3.41 (continued): Consent](../report/img/app-consent-device.jpg)
+
+![Figure 3.41 (continued): Images and slides](../report/img/app-images-slides-device.jpg)
+
+![Figure 3.41 (continued): Adding a file](../report/img/app-upload-mri-device.jpg)
+
+Figure 3.42 shows the AI report of one analysis by all five trained models, made from synthetic inputs: the result and the models used, each model's result, the combined score with the Grad-CAM heatmap, the SHAP contributions and the accuracy figures. The inputs are synthetic, so the results mean nothing medically. The last picture is the patient's own view. It shows their values only, with the words "Your clinician will explain what this means for you."
+
+![Figure 3.42: Interface design: the AI report (emulator)](../report/img/app-report-1-device.jpg)
+
+![Figure 3.42 (continued): Report 2](../report/img/app-report-2-device.jpg)
+
+![Figure 3.42 (continued): Report 3](../report/img/app-report-3-device.jpg)
+
+![Figure 3.42 (continued): Report 4](../report/img/app-report-4-device.jpg)
+
+![Figure 3.42 (continued): Report 5](../report/img/app-report-5-device.jpg)
+
+![Figure 3.42 (continued): The patient's results](../report/img/app-my-results-device.jpg)
 
 ## 3.6 Security and ethical design
 
