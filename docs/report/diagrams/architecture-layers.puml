@@ -27,7 +27,7 @@ package "3  Application logic (NestJS 11, TypeScript)" as L3 {
 }
 
 package "4  AI intelligence (Python 3, FastAPI)" as L4 {
-  component "Model router and providers\n(U-Net, ResNet-50, ANN,\npatch-CNN MIL, XGBoost fusion)\ntoday: labelled MOCK" as router
+  component "Model router and providers\n(U-Net, ResNet-50, ANN,\npatch-CNN MIL, XGBoost fusion)\nthe owner's trained models" as router
   component "Explainers\n(Grad-CAM, SHAP, MIL attention)\nor the reason there is none" as explain
   component "Chat answers from the reviewed\nknowledge base: BM25 keywords,\nMedCPT meaning (numpy);\noptional Claude writer (off)" as chat
 }

@@ -1,0 +1,445 @@
+{
+ "date": "2026-12-03",
+ "date_long": "3 December 2026",
+ "runner": "newman@6.2.3",
+ "requests_total": 48,
+ "requests_failed": 0,
+ "assertions_total": 86,
+ "assertions_failed": 0,
+ "seconds": 8.0,
+ "average_ms": 50.0,
+ "requests": [
+  {
+   "folder": "0. Health (no sign-in)",
+   "name": "Server is running",
+   "method": "GET",
+   "status": 200,
+   "ms": 32,
+   "checks": 2,
+   "failed": 0
+  },
+  {
+   "folder": "0. Health (no sign-in)",
+   "name": "Databases and AI service are reachable",
+   "method": "GET",
+   "status": 200,
+   "ms": 17,
+   "checks": 2,
+   "failed": 0
+  },
+  {
+   "folder": "1. Sign in and tokens",
+   "name": "Sign-in with an unknown email is refused",
+   "method": "POST",
+   "status": 401,
+   "ms": 302,
+   "checks": 3,
+   "failed": 0
+  },
+  {
+   "folder": "1. Sign in and tokens",
+   "name": "Clinician signs in",
+   "method": "POST",
+   "status": 200,
+   "ms": 253,
+   "checks": 3,
+   "failed": 0
+  },
+  {
+   "folder": "1. Sign in and tokens",
+   "name": "Who am I",
+   "method": "GET",
+   "status": 200,
+   "ms": 13,
+   "checks": 2,
+   "failed": 0
+  },
+  {
+   "folder": "1. Sign in and tokens",
+   "name": "Refresh the session (new tokens)",
+   "method": "POST",
+   "status": 200,
+   "ms": 24,
+   "checks": 2,
+   "failed": 0
+  },
+  {
+   "folder": "2. Patients and screening records",
+   "name": "Register a synthetic patient",
+   "method": "POST",
+   "status": 201,
+   "ms": 21,
+   "checks": 2,
+   "failed": 0
+  },
+  {
+   "folder": "2. Patients and screening records",
+   "name": "List patients (first page)",
+   "method": "GET",
+   "status": 200,
+   "ms": 17,
+   "checks": 2,
+   "failed": 0
+  },
+  {
+   "folder": "2. Patients and screening records",
+   "name": "Open the patient",
+   "method": "GET",
+   "status": 200,
+   "ms": 16,
+   "checks": 3,
+   "failed": 0
+  },
+  {
+   "folder": "2. Patients and screening records",
+   "name": "Update the patient (with the version last seen)",
+   "method": "PATCH",
+   "status": 200,
+   "ms": 17,
+   "checks": 2,
+   "failed": 0
+  },
+  {
+   "folder": "2. Patients and screening records",
+   "name": "Add a screening record",
+   "method": "POST",
+   "status": 201,
+   "ms": 19,
+   "checks": 2,
+   "failed": 0
+  },
+  {
+   "folder": "2. Patients and screening records",
+   "name": "A free PSA above the total PSA is refused",
+   "method": "POST",
+   "status": 400,
+   "ms": 13,
+   "checks": 1,
+   "failed": 0
+  },
+  {
+   "folder": "2. Patients and screening records",
+   "name": "Screening history",
+   "method": "GET",
+   "status": 200,
+   "ms": 18,
+   "checks": 2,
+   "failed": 0
+  },
+  {
+   "folder": "2. Patients and screening records",
+   "name": "One screening record",
+   "method": "GET",
+   "status": 200,
+   "ms": 17,
+   "checks": 2,
+   "failed": 0
+  },
+  {
+   "folder": "3. Consent and AI analysis",
+   "name": "AI analysis without consent is refused",
+   "method": "POST",
+   "status": 409,
+   "ms": 15,
+   "checks": 1,
+   "failed": 0
+  },
+  {
+   "folder": "3. Consent and AI analysis",
+   "name": "Record AI consent",
+   "method": "POST",
+   "status": 201,
+   "ms": 17,
+   "checks": 1,
+   "failed": 0
+  },
+  {
+   "folder": "3. Consent and AI analysis",
+   "name": "Consents",
+   "method": "GET",
+   "status": 200,
+   "ms": 13,
+   "checks": 2,
+   "failed": 0
+  },
+  {
+   "folder": "3. Consent and AI analysis",
+   "name": "Request an AI analysis",
+   "method": "POST",
+   "status": 202,
+   "ms": 31,
+   "checks": 2,
+   "failed": 0
+  },
+  {
+   "folder": "3. Consent and AI analysis",
+   "name": "Model registry",
+   "method": "GET",
+   "status": 200,
+   "ms": 27,
+   "checks": 2,
+   "failed": 0
+  },
+  {
+   "folder": "3. Consent and AI analysis",
+   "name": "Model accuracy (stored evaluation)",
+   "method": "GET",
+   "status": 200,
+   "ms": 11,
+   "checks": 2,
+   "failed": 0
+  },
+  {
+   "folder": "3. Consent and AI analysis",
+   "name": "AI analysis result (waits until it has finished)",
+   "method": "GET",
+   "status": 200,
+   "ms": 20,
+   "checks": 3,
+   "failed": 0
+  },
+  {
+   "folder": "3. Consent and AI analysis",
+   "name": "Why? (explanations)",
+   "method": "GET",
+   "status": 200,
+   "ms": 13,
+   "checks": 2,
+   "failed": 0
+  },
+  {
+   "folder": "3. Consent and AI analysis",
+   "name": "Recent analyses in the clinic",
+   "method": "GET",
+   "status": 200,
+   "ms": 14,
+   "checks": 2,
+   "failed": 0
+  },
+  {
+   "folder": "4. Assistant (chat)",
+   "name": "Start a conversation",
+   "method": "POST",
+   "status": 201,
+   "ms": 15,
+   "checks": 1,
+   "failed": 0
+  },
+  {
+   "folder": "4. Assistant (chat)",
+   "name": "Ask: What is a PSA test?",
+   "method": "POST",
+   "status": 200,
+   "ms": 465,
+   "checks": 2,
+   "failed": 0
+  },
+  {
+   "folder": "4. Assistant (chat)",
+   "name": "Ask about an emergency",
+   "method": "POST",
+   "status": 200,
+   "ms": 22,
+   "checks": 2,
+   "failed": 0
+  },
+  {
+   "folder": "4. Assistant (chat)",
+   "name": "My conversations",
+   "method": "GET",
+   "status": 200,
+   "ms": 17,
+   "checks": 1,
+   "failed": 0
+  },
+  {
+   "folder": "5. Offline sync and notifications",
+   "name": "Changes since last sync",
+   "method": "GET",
+   "status": 200,
+   "ms": 20,
+   "checks": 2,
+   "failed": 0
+  },
+  {
+   "folder": "5. Offline sync and notifications",
+   "name": "Notifications",
+   "method": "GET",
+   "status": 200,
+   "ms": 18,
+   "checks": 2,
+   "failed": 0
+  },
+  {
+   "folder": "6. Patient app",
+   "name": "Patient signs in",
+   "method": "POST",
+   "status": 200,
+   "ms": 243,
+   "checks": 2,
+   "failed": 0
+  },
+  {
+   "folder": "6. Patient app",
+   "name": "My record",
+   "method": "GET",
+   "status": 200,
+   "ms": 17,
+   "checks": 1,
+   "failed": 0
+  },
+  {
+   "folder": "6. Patient app",
+   "name": "My screening results",
+   "method": "GET",
+   "status": 200,
+   "ms": 14,
+   "checks": 2,
+   "failed": 0
+  },
+  {
+   "folder": "6. Patient app",
+   "name": "A patient cannot list other patients",
+   "method": "GET",
+   "status": 403,
+   "ms": 11,
+   "checks": 1,
+   "failed": 0
+  },
+  {
+   "folder": "7. Administrator",
+   "name": "Administrator signs in",
+   "method": "POST",
+   "status": 200,
+   "ms": 189,
+   "checks": 2,
+   "failed": 0
+  },
+  {
+   "folder": "7. Administrator",
+   "name": "Users (first page)",
+   "method": "GET",
+   "status": 200,
+   "ms": 16,
+   "checks": 2,
+   "failed": 0
+  },
+  {
+   "folder": "7. Administrator",
+   "name": "Roles and permissions",
+   "method": "GET",
+   "status": 200,
+   "ms": 16,
+   "checks": 2,
+   "failed": 0
+  },
+  {
+   "folder": "7. Administrator",
+   "name": "Audit log is intact (hash chain check)",
+   "method": "GET",
+   "status": 200,
+   "ms": 20,
+   "checks": 2,
+   "failed": 0
+  },
+  {
+   "folder": "7. Administrator",
+   "name": "Activity in the last 7 days",
+   "method": "GET",
+   "status": 200,
+   "ms": 209,
+   "checks": 1,
+   "failed": 0
+  },
+  {
+   "folder": "7. Administrator",
+   "name": "FHIR export: what would be sent",
+   "method": "GET",
+   "status": 200,
+   "ms": 42,
+   "checks": 2,
+   "failed": 0
+  },
+  {
+   "folder": "8. Security checks",
+   "name": "No token",
+   "method": "GET",
+   "status": 401,
+   "ms": 9,
+   "checks": 1,
+   "failed": 0
+  },
+  {
+   "folder": "8. Security checks",
+   "name": "Wrong role: a clinician reads the audit log",
+   "method": "GET",
+   "status": 403,
+   "ms": 26,
+   "checks": 1,
+   "failed": 0
+  },
+  {
+   "folder": "8. Security checks",
+   "name": "SQL injection in sign-in",
+   "method": "POST",
+   "status": 400,
+   "ms": 8,
+   "checks": 2,
+   "failed": 0
+  },
+  {
+   "folder": "8. Security checks",
+   "name": "SQL injection in a search",
+   "method": "GET",
+   "status": 200,
+   "ms": 31,
+   "checks": 2,
+   "failed": 0
+  },
+  {
+   "folder": "8. Security checks",
+   "name": "An extra field is refused (mass assignment)",
+   "method": "POST",
+   "status": 400,
+   "ms": 10,
+   "checks": 1,
+   "failed": 0
+  },
+  {
+   "folder": "8. Security checks",
+   "name": "Not a patient id",
+   "method": "GET",
+   "status": 400,
+   "ms": 10,
+   "checks": 1,
+   "failed": 0
+  },
+  {
+   "folder": "8. Security checks",
+   "name": "JSON nested too deeply",
+   "method": "POST",
+   "status": 400,
+   "ms": 4,
+   "checks": 2,
+   "failed": 0
+  },
+  {
+   "folder": "9. Sign out",
+   "name": "Sign out",
+   "method": "POST",
+   "status": 204,
+   "ms": 17,
+   "checks": 1,
+   "failed": 0
+  },
+  {
+   "folder": "9. Sign out",
+   "name": "The signed-out token no longer works",
+   "method": "GET",
+   "status": 401,
+   "ms": 12,
+   "checks": 1,
+   "failed": 0
+  }
+ ]
+}

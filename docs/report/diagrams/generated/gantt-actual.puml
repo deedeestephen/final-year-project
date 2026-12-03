@@ -6,7 +6,7 @@ ganttDiagram {
   milestone { BackGroundColor #1d4ed8 }
 }
 </style>
-title What was built, day by day: one diamond per commit (2026-09-23 to 2026-12-01)
+title What was built, day by day: one diamond per commit (2026-09-23 to 2026-12-02)
 printscale daily
 Project starts 2026-09-23
 saturday are open
@@ -74,4 +74,11 @@ hide footbox
 [Commit ids after removing co-author lines from the history (e5ddd7e)] happens 2026-12-01
 [Install and evaluate Model 4, the histopathology MIL model (946718d)] happens 2026-12-01
 [Model 4 grades biopsy slides, as in the owner's notebook (50184fb)] happens 2026-12-01
+[De-identify slides and send them to Model 4 (e190f3f)] happens 2026-12-01
+[Install the no-MRI ANN, test all five models, add an API list (589d0fa)] happens 2026-12-01
+[Model 5 version 2 notebook steps; dev-up names the AI models in use (e250d9f)] happens 2026-12-01
+[Honest Model 5 headline and accuracy figures, model registry status (14b7e3e)] happens 2026-12-01
+[Refuse JSON nested too deeply instead of a 500 (08183a0)] happens 2026-12-02
+[Keep a thread free while passwords are checked; rush test, survey (96f55de)] happens 2026-12-02
+[Postman and Insomnia collections with checks for every API area (8aa2504)] happens 2026-12-02
 @endgantt

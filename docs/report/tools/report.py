@@ -9,6 +9,10 @@ Steps, in the order "all" runs them:
   code         photograph the code excerpts listed in contents.py
   admin        photograph the admin website and the API explorer (both running)
   app          draw the phone screens with the app's own code (flutter test)
+  api          run the Postman collection with Newman against the running
+               system and photograph the result (docs/report/data/api-run.json)
+  charts       draw the charts (speed, the 1,000-user rush, model accuracy, API
+               times, tests) from the measured data, into docs/report/charts
   diagrams     draw docs/report/diagrams/*.puml (UML, data flow, database, API)
                into docs/report/figures, with PlantUML and Graphviz
   images       shrink the new pictures into docs/report/img
@@ -56,6 +60,8 @@ DIAGRAMS = REPORT / "diagrams"
 FIGURES = REPORT / "figures"
 FIGURES_MD = DOCS / "report-figures.md"
 FIGURES_PDF = REPORT / "PCa-mHealth-report-figures.pdf"
+CHARTS = REPORT / "charts"
+DATA = REPORT / "data"
 UAT = DOCS / "uat"
 UAT_PDF = UAT / "PCa-mHealth-UAT-kit.pdf"
 BACKEND = ROOT / "3-application-logic" / "backend"
@@ -364,6 +370,137 @@ def step_app() -> None:
         print(f"  {name}.png")
 
 
+JWT = re.compile(r"eyJ[\w-]+\.[\w-]+\.[\w-]+")
+
+
+def hide(text: str, secrets: list[str]) -> str:
+    """Removes passwords and tokens from text that goes into a picture or a file."""
+    for s in secrets:
+        text = text.replace(s, "[hidden]")
+    text = re.sub(r'("(?:accessToken|refreshToken|password|token)"\s*:\s*)"[^"]*"', r'\1"[hidden]"', text)
+    return JWT.sub("[hidden token]", text)
+
+
+def step_api() -> None:
+    """The Postman collection run by Newman, Postman's own runner, against the
+    running system, with three throwaway synthetic accounts (npm run e2e:user)."""
+    accounts = {}
+    for role in ("clinician", "patient", "admin"):
+        extra = [] if role == "clinician" else ["--", "--role", role]
+        done = subprocess.run([program("npm"), "run", "--silent", "e2e:user", *extra], cwd=BACKEND,
+                              capture_output=True, text=True, encoding="utf8", errors="replace")
+        if done.returncode != 0:
+            raise Stop("npm run e2e:user failed: are the databases running (dev-up.ps1)?\n" + done.stderr[-800:])
+        accounts[role] = json.loads(done.stdout.strip().splitlines()[-1])
+    secrets = [a["password"] for a in accounts.values()]
+    out = WORK / "api"
+    out.mkdir(parents=True, exist_ok=True)
+    results = out / "results.json"
+    results.unlink(missing_ok=True)
+    argv = [program("npx"), "--yes", C.NEWMAN, "run", str(ROOT / C.API_COLLECTION), "-e", str(ROOT / C.API_ENVIRONMENT),
+            "-r", "cli,json", "--reporter-json-export", str(results), "--color", "off"]
+    for role, account in accounts.items():
+        argv += ["--env-var", f"{role}Email={account['email']}", "--env-var", f"{role}Password={account['password']}"]
+    print(f"  npx {C.NEWMAN} run {C.API_COLLECTION} (three throwaway synthetic accounts)")
+    done = subprocess.run(argv, cwd=ROOT, capture_output=True, text=True, encoding="utf8", errors="replace",
+                          timeout=900)
+    console = hide(done.stdout, secrets)
+    (out / "console.txt").write_text(console, encoding="utf8")
+    if not results.exists():
+        print(console[-2000:] + hide(done.stderr, secrets)[-1500:])
+        raise Stop("Newman did not finish. Is the system running (dev-up.ps1), and is the internet on for npx?")
+    # Passwords and tokens never stay on disk, not even in work/.
+    results.write_text(hide(results.read_text(encoding="utf8"), secrets), encoding="utf8")
+    data = json.loads(results.read_text(encoding="utf8"))
+    run_ = data["run"]
+    folder_of = {r["id"]: f["name"] for f in data["collection"]["item"] for r in f.get("item", [])}
+    last: dict[str, dict] = {}
+    tries: dict[str, int] = {}
+    for e in run_["executions"]:
+        tries[e["item"]["id"]] = tries.get(e["item"]["id"], 0) + 1
+        last[e["item"]["id"]] = e
+    requests, bodies = [], {}
+    for item_id, e in last.items():
+        response = e.get("response") or {}
+        asserts = e.get("assertions") or []
+        name = e["item"]["name"] + (f" (asked {tries[item_id]} times)" if tries[item_id] > 1 else "")
+        requests.append({
+            "folder": folder_of.get(item_id, ""), "name": name, "method": e["request"]["method"],
+            "status": response.get("code"), "ms": response.get("responseTime", 0),
+            "checks": len(asserts), "failed": sum(1 for a in asserts if a.get("error")),
+        })
+        stream = response.get("stream")
+        if stream:
+            raw = bytes(stream.get("data", [])).decode("utf8", "replace") if isinstance(stream, dict) else str(stream)
+            bodies[e["item"]["name"]] = hide(raw, secrets)
+    stats, timings = run_["stats"], run_["timings"]
+    summary = {
+        "date": today(), "date_long": long_date(today()), "runner": C.NEWMAN,
+        "requests_total": stats["requests"]["total"], "requests_failed": stats["requests"]["failed"],
+        "assertions_total": stats["assertions"]["total"], "assertions_failed": stats["assertions"]["failed"],
+        "seconds": round((timings["completed"] - timings["started"]) / 1000, 1),
+        "average_ms": round(timings["responseAverage"], 1), "requests": requests,
+    }
+    DATA.mkdir(parents=True, exist_ok=True)
+    (DATA / "api-run.json").write_text(json.dumps(summary, indent=1, ensure_ascii=False) + "\n", encoding="utf8",
+                                       newline="\n")
+
+    lines = console.replace("\r", "").split("\n")
+    box = next((i for i, line in enumerate(lines) if line.startswith("┌")), max(len(lines) - 30, 0))
+    shown = f"npx {C.NEWMAN} run {C.API_COLLECTION} -e {C.API_ENVIRONMENT} --env-var ... (passwords hidden)"
+    prompt = f'<span class="prompt">PS {html.escape(str(ROOT))}&gt;</span> <span class="cmd">{html.escape(shown)}</span>\n'
+    pages = {"api-run-summary": window("Newman (Postman's runner): the end of the run", "",
+                                       '<div class="term">' + prompt + "(only the summary at the end is shown)\n"
+                                       + html.escape("\n".join(lines[box:]).rstrip()) + "</div>")}
+    rows = "".join(
+        f'<tr><td>{html.escape(r["folder"].split(". ", 1)[-1])}</td><td>{html.escape(r["name"])}</td>'
+        f'<td>{r["method"]}</td><td class="{"ok" if r["failed"] == 0 else "bad"}">{r["status"]}</td>'
+        f'<td class="num">{r["ms"]:,} ms</td>'
+        f'<td class="{"ok" if r["failed"] == 0 else "bad"}">{r["checks"] - r["failed"]} of {r["checks"]}</td></tr>'
+        for r in requests)
+    table = (
+        "<style>.api{border-collapse:collapse;width:100%;font:13px 'Segoe UI',system-ui,sans-serif;color:#e6edf3}"
+        ".api th{text-align:left;color:#8b949e;font-weight:600;padding:8px 10px;border-bottom:1px solid #30363d}"
+        ".api td{padding:4px 10px;border-bottom:1px solid #21262d}.api .num{text-align:right;white-space:nowrap}"
+        ".api .ok{color:#7ee787}.api .bad{color:#ff7b72}</style>"
+        '<table class="api"><tr><th>Folder</th><th>Request</th><th></th><th>Answer</th><th>Time</th><th>Checks passed</th></tr>'
+        + rows + "</table>")
+    pages["api-run-requests"] = window(
+        f"Every request of the run: {summary['assertions_total'] - summary['assertions_failed']} of "
+        f"{summary['assertions_total']} checks passed", long_date(today()), table)
+    ai = next((v for k, v in bodies.items() if k.startswith("AI analysis result")), None)
+    if ai:
+        try:
+            pretty = json.dumps(json.loads(ai), indent=2, ensure_ascii=False).split("\n")
+        except ValueError:
+            pretty = ai.split("\n")
+        if len(pretty) > 80:
+            pretty = pretty[:80] + [f"... ({len(pretty) - 80} more lines)"]
+        pages["api-ai-result"] = window("The answer to GET /api/v1/ai-jobs/{id}: the AI analysis result",
+                                        "synthetic patient", '<div class="term">' + html.escape("\n".join(pretty)) + "</div>")
+    photograph(pages)
+    failed = summary["assertions_failed"]
+    print(f"  {summary['requests_total']} requests, {summary['assertions_total']} checks, {failed} failed, "
+          f"{summary['seconds']} s")
+    if failed:
+        print("  WARN: some checks failed; the pictures show which. Find out why before using them.")
+
+
+def step_charts() -> None:
+    import charts as K
+
+    try:
+        made = K.build(ROOT, C.PERF_FILES, C.TEST_COUNTS, DATA)
+    except FileNotFoundError as problem:
+        raise Stop(str(problem)) from problem
+    CHARTS.mkdir(parents=True, exist_ok=True)
+    for name, (_, svgs) in made.items():
+        for i, s in enumerate(svgs):
+            suffix = "" if len(svgs) == 1 else f"-{i + 1}"
+            (CHARTS / f"{name}{suffix}.svg").write_text(s, encoding="utf8", newline="\n")
+    photograph({name: page for name, (page, _) in made.items()})
+
+
 def step_phone(name: str) -> None:
     if not re.fullmatch(r"app-[a-z0-9-]+", name):
         raise Stop("Give the picture a name that starts with app-, for example: phone app-home-device")
@@ -588,13 +725,17 @@ def step_html() -> None:
     # The header and the contents rail replace the title, the intro and the contents list.
     body = re.sub(r"^<h1[^>]*>.*?</h1>", "", body, count=1, flags=re.S)
     body = re.sub(r"<p><strong>Contents</strong></p>\s*<ol>.*?</ol>", "", body, count=1, flags=re.S)
-    body = re.sub(r"^\s*<p>This manual explains.*?</p>\s*<ul>.*?</ul>\s*<hr />", "", body, count=1, flags=re.S)
+    # The intro and its list (the header says the same); a "new in this edition" table stays.
+    body = re.sub(r"^\s*<p>This manual explains.*?</p>\s*<ul>.*?</ul>", "", body, count=1, flags=re.S)
     sections = re.findall(r'<h2 id="([^"]+)">(.*?)</h2>', body)
 
     def image(m: re.Match) -> str:
         name = m.group(2).rsplit("/", 1)[-1]
-        kind = "phone" if name.startswith("app-") else "web" if name.startswith("admin-") else "shot"
-        return f'<img class="{kind}" loading="lazy" decoding="async" alt="{m.group(1)}" src="img/{name}" />'
+        # Diagrams stay in docs/report/figures, next to the web page's own img folder.
+        folder = "figures" if "/figures/" in m.group(2) else "img"
+        kind = ("phone" if name.startswith("app-") else "web" if name.startswith(("admin-", "chart-"))
+                or folder == "figures" else "shot")
+        return f'<img class="{kind}" loading="lazy" decoding="async" alt="{m.group(1)}" src="{folder}/{name}" />'
 
     body = re.sub(r'<img alt="([^"]*)" src="([^"]+)" />', image, body)
 
@@ -696,6 +837,7 @@ def step_check() -> int:
 
 STEPS = {
     "terminals": step_terminals, "code": step_code, "admin": step_admin, "app": step_app,
+    "api": step_api, "charts": step_charts,
     "diagrams": step_diagrams, "images": step_images, "pdf": step_pdf, "html": step_html,
     "figures": step_figures, "uat": step_uat,
 }

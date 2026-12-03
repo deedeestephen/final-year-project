@@ -5,8 +5,20 @@ This manual explains every part of the system (the backend, the databases, Docke
 - **Who it is for:** the project owner, and anyone who takes the project over.
 - **What you need to know already:** how to open PowerShell and how to open a file in an editor. Everything else is written out.
 - **Where commands are run:** in PowerShell, from the project folder `D:\Final Year Project\pca-mhealth`, unless a step says otherwise.
-- **The pictures are made from the project itself** (section 17). The code pictures show the real files, each with its file name and line numbers, so you can open the same place yourself; the cover of the PDF says from which commit they were taken. The terminal pictures show the real output of the commands. The phone and admin pictures use synthetic data.
+- **The pictures are made from the project itself** (section 17). The code pictures show the real files, each with its file name and line numbers, so you can open the same place yourself; the cover of the PDF says from which commit they were taken. The terminal and database pictures show the real output of the commands. The phone pictures are screenshots of the real app on the emulator, or are drawn by the app's own code. The charts are drawn from the stored test results. Everything uses synthetic data.
 - **All data is synthetic.** The system is a research prototype, not a medical device.
+
+**New in this edition (3 December 2026)**
+
+| What | Where |
+|---|---|
+| The owner's five trained AI models in place of the mocks, with their accuracy figures | [8](#8-the-ai-service) |
+| The clinician's screens: screening form with symptoms, consent, MRI and slide uploads, and the AI report | [10.5](#105-what-it-looks-like) |
+| The databases and one request through the backend pipeline, from the command line | [5.9](#59-one-ai-analysis-through-the-pipeline), [6.7](#67-the-databases-from-the-command-line) |
+| Two fixes from the attack and load tests: deeply nested JSON, and sign-ins in a crowd | [5.5](#55-security-that-is-built-in) |
+| Testing the API with Postman and Insomnia | [5.10](#510-testing-the-api-with-postman-and-insomnia) |
+| Speed, load and the 1,000-user rush, as charts | [12](#12-tests-and-the-quality-gate) |
+| Demo data and the user survey | [19](#19-demo-data-and-the-survey) |
 
 **Contents**
 
@@ -27,6 +39,8 @@ This manual explains every part of the system (the backend, the databases, Docke
 15. [Before real patients](#15-before-real-patients)
 16. [Where to read more](#16-where-to-read-more)
 17. [Updating this manual](#17-updating-this-manual)
+18. [Push notifications (switching them on)](#18-push-notifications-switching-them-on)
+19. [Demo data and the survey](#19-demo-data-and-the-survey)
 
 ---
 
@@ -41,7 +55,7 @@ PCa mHealth helps clinics in Zambia screen for prostate cancer. Clinicians regis
 | Phone app | Screens for patients, clinicians and pathologists; works offline | Flutter 3.35 (Dart) | `1-presentation-layer/mobile-app` | runs on the emulator or a phone |
 | Admin website | Accounts, roles, patient links, audit log, dashboard | React 19 + Vite 8 (TypeScript) | `1-presentation-layer/admin-panel-web` | http://localhost:5173 |
 | Backend (the API) | Every rule of the system: sign-in, permissions, patients, consent, uploads, sync, chat, audit | NestJS 11 (TypeScript) on Node 24 | `3-application-logic/backend` | http://localhost:3000 |
-| AI service | The AI models (labelled mock models for now) and the chatbot's search | FastAPI (Python 3.14) | `4-ai-intelligence-layer/ai-services` | http://127.0.0.1:8000 |
+| AI service | The owner's five trained AI models (MRI, clinical values, biopsy slides, and their combination) and the chatbot's search | FastAPI (Python 3.14); Keras 3 on PyTorch (CPU), XGBoost, SimpleITK | `4-ai-intelligence-layer/ai-services` | http://127.0.0.1:8000 |
 | PostgreSQL | Accounts, patients, screenings, consents, audit log | PostgreSQL 18, installed on the PC | schema in `3-application-logic/backend/prisma`, history in `5-data-persistence/postgresql/migrations` | localhost:5432 |
 | MongoDB | AI reports, chats, scan details | MongoDB 8.3, installed on the PC | `3-application-logic/backend/src/persistence/mongo` | localhost:27017 |
 | Redis, MinIO, Qdrant | Shared rate limits; S3 file storage; vector search (planned) | Docker containers | `6-infrastructure/docker` | 6379; 9000 and 9001; 6333 |
@@ -72,6 +86,9 @@ The phone app never talks to a database or to the AI service. Everything goes th
 - NestJS with PostgreSQL and MongoDB, and a separate Python service for AI, because AI libraries live in Python while the rest benefits from TypeScript's type checks (ADR-003).
 - A website for administrators instead of phone screens, because administration is desk work (ADR-005).
 - A chatbot that only answers from reviewed documents, because a health assistant must never invent medical text (ADR-009, ADR-010).
+- The owner's own trained models behind the same AI contract as the mocks, so the backend and the app did not change when they arrived (ADR-015).
+
+**The architecture in one sentence:** a client–server system in six layers (presentation, API gateway, application logic, AI, data, infrastructure). The phone app works offline first; the backend is one NestJS application divided into modules (a modular monolith); the AI runs as a separate Python service behind a job queue (the backend answers 202 at once and the app asks for the result); and each kind of data goes to the store that suits it (PostgreSQL for records, MongoDB for documents, files on disk). The diagram is [Figure 3.21 in report-figures.md](report-figures.md).
 
 ## 2. What is installed on this PC
 
@@ -123,7 +140,7 @@ This is the part of the script that looks after the databases:
 | Open this | You should see |
 |---|---|
 | http://localhost:3000/api/v1/health | `"status":"ok"` |
-| http://127.0.0.1:8000/v1/health | `"status":"ok"`; `chat_writer` says `quotes` (or `claude:…` when Claude is switched on); `chat_retrieval` says `keywords+meaning (MedCPT)` a few seconds after start-up (section 9.4) |
+| http://127.0.0.1:8000/v1/health | `"status":"ok"`; `mode` says `research-model` when the trained models are in use (section 8); `chat_writer` says `quotes` (or `claude:…` when Claude is switched on); `chat_retrieval` says `keywords+meaning (MedCPT)` a few seconds after start-up (section 9.4) |
 | http://localhost:5173 | the admin sign-in page |
 | http://localhost:3000/api/docs | the API explorer, listing every route |
 
@@ -208,6 +225,8 @@ The seed creates four synthetic demo accounts:
 powershell -ExecutionPolicy Bypass -File 6-infrastructure\scripts\dev-up.ps1 -ResetDemoPasswords
 ```
 
+**Throwaway test accounts.** Automated tests (and the API collections in section 5.10) never use the demo accounts, because those ask for a new password at their first sign-in. In `3-application-logic\backend`, `npm run e2e:user` makes a synthetic clinician in the demo clinic and prints its e-mail and password; add `-- --role patient`, `-- --role pathologist` or `-- --role admin` for the other roles. The patient comes linked to a synthetic clinic record with one screening, one consent and one message.
+
 ## 4. The settings file (.env)
 
 `.env` sits in the project folder. It holds every setting and every secret: database passwords, the keys that sign sessions, the key that encrypts personal fields.
@@ -259,6 +278,10 @@ Each feature folder has the same three kinds of file:
 
 ![main.ts](report/img/code-backend-main.png)
 
+`main.ts` calls `configureApp`, which sets up the web layer in the order a request meets it: a request number for the logs, the `/api/v1` prefix, security headers (Helmet), which websites may call the API (CORS), and the body reader with its size limit and its depth check (section 5.5). The end-to-end tests call the same function, so they test exactly what runs.
+
+![configure-app.ts](report/img/code-backend-configure-app.png)
+
 ### 5.3 Four guards on every request
 
 `app.module.ts` registers four guards that run on **every** route, in this order. A route is closed unless the code says otherwise ("deny by default").
@@ -300,13 +323,23 @@ Every feature follows this pattern: controller → service → Prisma (database)
 | Personal fields | Names, phone and NRC numbers are encrypted in the database (AES-256-GCM). The NRC can still be matched exactly through a keyed hash |
 | Audit log | Every important action is recorded. The table only accepts new rows, and each row carries a hash of the row before it, so any later change is detected |
 | Input | Every request body is validated against its DTO; unknown fields are rejected |
-| Uploads | Size limits, file-type checks by content, DICOM header checks |
+| Deeply nested JSON | Refused with `400 JSON_TOO_DEEP` before it is read, when it is nested more than 32 levels (added 2 December 2026) |
+| Uploads | Size limits, file-type checks by content, DICOM header checks; slides lose their label pictures and identifying tags before the AI sees them |
+| A crowd signing in | Password checks use at most 3 of Node's 4 worker threads, so signed-in people are never held up (added 2 December 2026) |
 
 The audit chain is enforced by the database itself, not only by the application:
 
 ![The audit log trigger](report/img/code-db-audit-chain.png)
 
-On the admin website, **Audit log › Check integrity** re-computes the whole chain.
+On the admin website, **Audit log › Check integrity** re-computes the whole chain. The newest rows, and how each one carries the hash of the row before it, are in section 6.7.
+
+**What the attack tests found (2 December 2026).** 61 attacks were run against a second copy of the backend (port 3100, same database), so the running system was not slowed down. They tried SQL injection in sign-in, searches, ids, paging and the sync cursor (including `UNION SELECT`, `DROP TABLE` and the time-based `pg_sleep`); SQL stored in names and notes; MongoDB operators such as `$where`; extra fields; forged and tampered tokens; wrong roles; very large, malformed and deeply nested bodies; an `.exe` renamed `.dcm`; 400 requests at once from one account; and 15 password guesses. SQL injection cannot work here, because every query is parameterised by Prisma. Every attack was refused or harmless, except one kind: a body nested 20,000 or more levels deep made the validation step run out of stack and answer 500. The server kept working, but a refusal is right, so a depth check now runs before the body is read. After the fix: 61 of 61. The list is in [security.md](security.md).
+
+![http-middleware.ts: the depth check](report/img/code-backend-deep-json.png)
+
+The second fix came from the 1,000-user test (section 12.3). Checking a password with Argon2 is slow on purpose, and it runs on Node's small pool of 4 worker threads, which also signs every token. In a crowd, the password checks filled the pool and everyone waited. A small gate now lets password checks use at most 3 threads at a time; the others wait their turn in order:
+
+![password.ts: ConcurrencyGate](report/img/code-backend-password-gate.png)
 
 ### 5.6 Backend commands
 
@@ -340,6 +373,63 @@ http://localhost:3000/api/docs lists every route with its inputs and outputs. To
 5. Write a test: a unit test next to the file (`*.spec.ts`), or a database test in `test/db/`.
 6. Run `npm run openapi:export` and `npm run access:matrix`.
 7. Run the gate: `powershell -ExecutionPolicy Bypass -File 6-infrastructure\scripts\quality-gate.ps1 backend`.
+
+### 5.9 One AI analysis through the pipeline
+
+This picture is one real run of `node docs\report\tools\pipeline-run.mjs` against the running system. It makes a throwaway clinician, registers a synthetic patient and follows one analysis from start to finish. Every call goes through the same steps as the phone app's: the web layer (5.2), the four guards (5.3), validation, the service, the databases and the audit log.
+
+![The backend pipeline, step by step](report/img/term-pipeline.png)
+
+What happens in order:
+
+1. **Ready?** `/health/ready` checks PostgreSQL, MongoDB and the AI service.
+2. **Sign-in** returns a 15-minute access token.
+3. **The patient and the screening record** are saved in PostgreSQL. The name is encrypted, and the server works out the PSA density itself.
+4. **No consent, no analysis:** the first request is refused with `409 CONSENT_REQUIRED`.
+5. **With consent,** the request is accepted at once with `202` and a job in the state `QUEUED`. The backend does not make the phone wait for the AI.
+6. **The job runner** claims the job (`RUNNING`), sends the inputs to the AI service, stores the report in MongoDB, and marks the job `SUCCEEDED` with an audit entry, in one transaction. Clinical values alone take well under a second; an MRI exam with a slide takes about 2 to 3 minutes on this laptop.
+7. **The report** says which models ran, which did not and why, and the accuracy figures of the versions that ran.
+
+The job runner is this function in `ai.service.ts`:
+
+![ai.service.ts: run()](report/img/code-backend-ai-run.png)
+
+### 5.10 Testing the API with Postman and Insomnia
+
+`2-api-gateway/collections` has ready-made requests for both programs: **48 requests in 10 folders**, in the order a real session uses them, each with checks on the answer. Its [README](../2-api-gateway/collections/README.md) gives the import steps.
+
+| Folder | What it checks |
+|---|---|
+| 0. Health | the server, its databases and the AI service answer |
+| 1. Sign in and tokens | an unknown e-mail is refused; sign-in; *who am I*; the session is renewed |
+| 2. Patients and screening records | register, list, open, update with the version last seen, a record (PSA density worked out), a free PSA above the total refused |
+| 3. Consent and AI analysis | refused without consent (409); consent; the analysis; the model list and accuracy; the result (Postman repeats it until it is ready); the explanations |
+| 4. Assistant | an answer with its sources; an emergency sent to urgent care |
+| 5. Sync and notifications | the phone's pull and the message list |
+| 6. Patient app | the patient's own record; another patient's list refused (403) |
+| 7. Administrator | users, roles, the audit chain check, activity, the FHIR summary |
+| 8. Security checks | no token (401), wrong role (403), SQL injection in sign-in and search, an extra field, a bad id, JSON nested too deeply |
+| 9. Sign out | the signed-out token no longer works |
+
+**In Postman:** import the two Postman files, choose the environment *PCa mHealth - local*, type the three passwords into it (throwaway accounts, section 3.6), and click **Run collection**. **In Insomnia:** import `PCa-mHealth.insomnia.json` and use the Collection Runner. The three files are written by `build.mjs` from one list, so the two programs always test the same thing. No password is ever written into them.
+
+This is part of that list, the security folder:
+
+![build.mjs: the security checks](report/img/code-api-collection.png)
+
+**The latest run.** `report.ps1 api` runs the same collection with **Newman**, Postman's own command-line runner, against the running system. On 3 December 2026: **48 of 48 requests and 86 of 86 checks passed in 8.0 seconds**, with the trained models answering.
+
+![Newman's summary](report/img/api-run-summary.png)
+
+![Every request and its checks](report/img/api-run-requests.png)
+
+![How long each request took](report/img/chart-api.png)
+
+Sign-ins take 200 to 300 ms because passwords are checked with Argon2id, which is slow on purpose. The chat question takes the longest because the meaning search runs a language model. Everything else answers in under 50 ms.
+
+The AI result that Postman received, word for word (only the first 80 lines):
+
+![The AI analysis result in the API](report/img/api-ai-result.png)
 
 ## 6. The databases
 
@@ -430,7 +520,34 @@ The copy tool walks through every collection and copies its rules, its indexes a
 
 ### 6.6 How the databases were moved onto this PC
 
-Until 29 September 2026 PostgreSQL and MongoDB ran inside Docker. They were moved to the servers installed on the PC in six steps: create the login and database, dump and restore PostgreSQL, create the MongoDB login, copy the collections, change two lines in `.env`, and switch the Docker copies off. Every table had the same number of rows afterwards, and the audit chain still verified. The exact commands, and how to switch back, are in [local-databases.md](local-databases.md).
+Until 29 September 2026 PostgreSQL and MongoDB ran inside Docker. They were moved to the servers installed on the PC in six steps: create the login and database, dump and restore PostgreSQL, create the MongoDB login, copy the collections, change two lines in `.env`, and switch the Docker copies off. Every table had the same number of rows afterwards, and the audit chain still verified. The exact commands, and how to switch back, are in [local-databases.md](local-databases.md). The move also made the system faster under load (section 12.2).
+
+### 6.7 The databases from the command line
+
+These pictures are the real databases on this PC on 3 December 2026, read with `psql` (it comes with PostgreSQL 18) and a small read-only Node script. The queries are in `docs/report/tools/sql`. They read counts, model versions and hashes only, never names or results. Every row comes from the synthetic demo data and from test runs.
+
+**How much is stored:**
+
+![PostgreSQL: rows per table](report/img/term-db-counts.png)
+
+**The AI model registry and the newest analyses.** Only the versions the AI service runs now are `ACTIVE`; older and mock versions are `REGISTERED`. The newest analysis used all five models (an MRI exam and a slide) and took about two minutes; clinical values alone take a fraction of a second.
+
+![PostgreSQL: ai_models and ai_jobs](report/img/term-db-ai.png)
+
+**The audit log.** Each row's `prev_hash` is the `row_hash` of the row before it, so a row that is changed or removed breaks the chain, and **Check integrity** on the admin website finds it. (The numbers in `seq` go up by two because both the table's default and the trigger take a number from the same sequence; the chain does not depend on them.)
+
+![PostgreSQL: the newest audit rows](report/img/term-db-audit.png)
+
+**MongoDB.** All four collections have a validator that the server checks on every write (section 6.3). The newest AI report is shown without its patient reference:
+
+![MongoDB: collections and the newest AI report](report/img/term-db-mongo.png)
+
+To look yourself: `node docs\report\tools\db-peek.mjs` for MongoDB, and for PostgreSQL:
+
+```powershell
+$env:PGPASSWORD = "<the pca password from .env>"
+& "C:\Program Files\PostgreSQL\18\bin\psql.exe" -h localhost -U pca -d pca_mhealth -X -f docs\report\tools\sql\counts.sql
+```
 
 ## 7. Docker
 
@@ -476,7 +593,75 @@ A separate Python program (FastAPI) in `4-ai-intelligence-layer/ai-services`. On
 | `POST /v1/infer` | runs an analysis; the MRI volumes come as multipart parts (contract v0.7) |
 | `POST /v1/chat/answer` | finds the reviewed passages for a question and returns the answer |
 
-**The models ([ADR-015](decisions/ADR-015-owner-trained-research-models.md)).** Your five trained models run here once they are installed: the U-Net (prostate and lesion outlines), the ResNet-50 (MRI slices), the clinical ANN (with and without PI-RADS), the MIL model for biopsy slides and the XGBoost fusion. Without them the service falls back to labelled development mocks (*"DEVELOPMENT MOCK DATA — NOT A CLINICAL RESULT"*). The test results are in [ai-model-test-report.md](ai-model-test-report.md); until Model 5 is re-saved, its score is shown without a cut-off.
+### 8.1 The five trained models
+
+The owner trained five models on Kaggle, on public data, and the AI service runs them ([ADR-015](decisions/ADR-015-owner-trained-research-models.md)). The backend sends what the patient has; the service's model router runs every model whose inputs are there, and the combination model joins their results:
+
+![The five models and what each needs](report/figures/component-ai-models.png)
+
+| Model | What it reads | What it gives | Explanation |
+|---|---|---|---|
+| 1. U-Net | the MRI exam: three volume files (T2W, ADC, high b-value DWI) | the prostate's outline and volume; the lesion outline (5 fold models averaged): its highest probability and its volume | none |
+| 2. ResNet-50 | the same MRI exam, slice by slice | a score: the mean of the 3 most suspicious slices, averaged over 5 fold models | Grad-CAM heatmap on the slice |
+| 3. ANN | age, PSA, prostate volume, PSA density and, when known, PI-RADS | a score, with and without PI-RADS | SHAP: how much each value moved the score |
+| 4. Patch-CNN + MIL | up to 2 H&E biopsy slides, de-identified by the backend | the ISUP grade group from the 16 tiles with the most tissue, and the chance of grade group 2 or higher (5 fold models averaged) | none: this version gives every tile the same weight |
+| 5. XGBoost fusion | the clinical values and the results of models 1 to 3 | a combined score, with or without MRI | SHAP |
+
+- A model runs only when it has its inputs. The report lists the others, each with its reason, for example *"Needs a whole MRI exam as three volume files"*.
+- Without the model files, or with `AI_MODELS=mock` in `.env`, the service uses labelled development mocks (*"DEVELOPMENT MOCK DATA — NOT A CLINICAL RESULT"*).
+- **Model 5 gives no percentage for now.** The saved file stopped training after 18 trees, so its scores are squeezed into a narrow band (0.44 to 0.57 without MRI). The report gives it as *"Combined score 0.56"*, says to compare patients by it, and applies no cut-off. The owner's version 2 notebook re-saves the model; once it is installed again, the percentage and the cut-off come back.
+- DRE, free PSA, biopsy history, family history and symptoms are recorded and sent, but the models do not use them, because they are not in the PI-CAI data the models learnt from. The report says so.
+
+How the fusion decides what it may say (`app/research/providers.py`):
+
+![providers.py: the fusion's score](report/img/code-ai-fusion-score.png)
+
+Model 4 prepares a slide exactly as the owner's notebook did (level 1 of the slide, 16 tiles of 256 × 256 pixels with the most tissue, stain normalisation), then its five fold models grade it:
+
+![histopathology.py](report/img/code-ai-slide-grade.png)
+
+Before a slide goes to the AI, the backend makes a copy without the label and macro pictures and without identifying tags (security review item R-1). A slide that cannot be cleaned is not sent, and the app says *Not sent to the AI* with the reason:
+
+![deidentify-slides.ts](report/img/code-backend-slide-deidentify.png)
+
+The models were tested one by one and together; the results are in [ai-model-test-report.md](ai-model-test-report.md).
+
+### 8.2 How accurate they are
+
+The accuracy figures are never typed in. They come from the owner's notebooks' stored results: every exam or slide was scored by a fold model that had not seen it in training (out-of-fold cross-validation). `python -m app.research.evaluation` writes them into `4-ai-intelligence-layer/model-registry/evaluations`, `npm run ai:evaluation` stores them with each model version (audited), and the report shows the figures of the versions that ran.
+
+**AUC** says how well a model's score separates people with clinically significant cancer from people without it (for the slides: grade group 2 or higher). 0.5 is chance and 1.0 is perfect.
+
+![Accuracy of the five models](report/img/chart-model-auc.png)
+
+| Model | AUC (95% range) | Tested on |
+|---|---|---|
+| U-Net (lesion outline) | 0.69 (0.65–0.72) | 1,500 MRI exams, PI-CAI |
+| ResNet-50 | 0.79 (0.77–0.82) | 1,500 MRI exams, PI-CAI |
+| ANN, with PI-RADS | 0.87 (0.85–0.89) | 1,500 exams, PI-CAI |
+| ANN, without PI-RADS | 0.71 (0.68–0.74) | 1,500 exams, PI-CAI |
+| Patch-CNN + MIL | 0.90 (0.90–0.91); quadratic weighted kappa 0.80 | 10,614 biopsy slides, PANDA |
+| XGBoost, with MRI | 0.87 (0.85–0.88) | 1,500 exams, PI-CAI |
+| XGBoost, without MRI | 0.74 (0.71–0.77) | 1,500 exams, PI-CAI |
+
+The same models, hospital by hospital. When the spread is more than 0.05, the report adds *"interpret with care"*:
+
+![Accuracy by hospital](report/img/chart-model-hospitals.png)
+
+| Model | PCNN (350 exams) | RUMC (800) | ZGT (350) |
+|---|---|---|---|
+| U-Net | 0.63 | 0.69 | 0.76 |
+| ResNet-50 | 0.68 | 0.82 | 0.84 |
+| ANN, with PI-RADS | 0.79 | 0.89 | 0.90 |
+| XGBoost, with MRI | 0.77 | 0.89 | 0.91 |
+
+**What these figures do not say.** They are internal figures from three Dutch hospitals and two laboratories, with the settings chosen on the same data, so they may be slightly optimistic. Nobody knows yet how the models do on Zambian patients and scanners (section 15).
+
+When a model ran its version without MRI, the report shows that version's figures, not the better ones of the full model (fixed on 1 December 2026):
+
+![ai.service.ts: the figures of the version that ran](report/img/code-backend-accuracy-without-mri.png)
+
+### 8.3 Installing, running and testing
 
 | What | How |
 |---|---|
@@ -717,6 +902,47 @@ The assistant's face is not a picture file. It is drawn by code, so it is sharp 
 |---|---|
 | ![Article](report/img/app-article-device.jpg) | ![Clinician](report/img/app-clinician.jpg) |
 
+**A clinician's work, on the emulator.** These are screenshots of the real app on the Galaxy S9+ emulator on 3 December 2026, signed in as a throwaway synthetic clinician. The patient *SYNTHETIC Manual Example* has a screening record with symptoms, AI consent, the synthetic MRI exam and a synthetic H&E slide from the demo data (section 19), and one analysis by all five trained models.
+
+| Clinician home | Patients (all synthetic) | One patient |
+|---|---|---|
+| ![Clinician home](report/img/app-clinician-home-device.jpg) | ![Patients](report/img/app-patients-device.jpg) | ![One patient](report/img/app-patient-detail-device.jpg) |
+
+| A screening record, with symptoms | The screening form: symptoms | Consent |
+|---|---|---|
+| ![Screening record](report/img/app-screening-record-device.jpg) | ![The form](report/img/app-form-symptoms-device.jpg) | ![Consent](report/img/app-consent-device.jpg) |
+
+| The MRI exam and the slide | Adding a file: the MRI sequence | This patient's analyses |
+|---|---|---|
+| ![Images and slides](report/img/app-images-slides-device.jpg) | ![Add a file](report/img/app-upload-mri-device.jpg) | ![Analyses](report/img/app-ai-list-device.jpg) |
+
+**The AI report**, top to bottom:
+
+| AI results in the clinic | The result and the models used | Each model's result |
+|---|---|---|
+| ![AI results](report/img/app-ai-results-device.jpg) | ![Report 1](report/img/app-report-1-device.jpg) | ![Report 2](report/img/app-report-2-device.jpg) |
+
+| The combined score and the heatmap | What moved the scores (SHAP) | Accuracy figures |
+|---|---|---|
+| ![Report 3](report/img/app-report-3-device.jpg) | ![Report 4](report/img/app-report-4-device.jpg) | ![Report 5](report/img/app-report-5-device.jpg) |
+
+How to read the report:
+- **Result.** *Probability: Not produced*, because Model 5 gives no percentage for now (section 8.1). *Grade group 2* comes from the slide model.
+- **Each model's result.** The U-Net outlined a prostate of about 9 mL, with a highest lesion probability of 0.31. The ResNet-50 scored 90%, the clinical ANN 85%. The slide model gave grade group 2, with a 71% chance of grade group 2 or higher, which is above its 0.13 cut-off. The combined score was 0.60 with MRI, given as a score, not a risk.
+- **Why.** The heatmap shows where on the MRI slice the ResNet-50 looked. The SHAP lists show how much each value moved a score: here PI-RADS moved the ANN's score most (+0.48).
+- **Accuracy figures** are those of the versions that ran (section 8.2), with *"interpret with care"* where the hospitals differ.
+- The MRI exam and the slide are synthetic pictures, so these numbers mean nothing medically. They show that every part works together.
+
+The report screen shows each model's result and the accuracy figures with this code (`ai_screens.dart`):
+
+![ai_screens.dart: the report](report/img/code-app-report-results.png)
+
+**The patient's side.** Patients see their own values with *"Your clinician will explain what this means for you"*, their messages and the Learn articles. They never see the AI report (an owner decision).
+
+| Patient home | My results | Messages |
+|---|---|---|
+| ![Patient home](report/img/app-home-device.jpg) | ![My results](report/img/app-my-results-device.jpg) | ![Messages](report/img/app-messages-device.jpg) |
+
 ### 10.6 App commands
 
 Run these in `1-presentation-layer\mobile-app`:
@@ -789,18 +1015,70 @@ powershell -ExecutionPolicy Bypass -File $gate all
 
 ![The backend gate](report/img/term-gate.png)
 
-**Where things stood on 1 October 2026:**
-
-| Part | Tests |
-|---|---|
-| Backend unit tests | 323 |
-| Backend end-to-end tests | 20 |
-| Backend database tests | 238 (all backend tests together: 94.7% of statements, 81.4% of branches) |
-| AI service | 96, and 1 skipped (it would call the real Claude); without the MedCPT models, 3 more are skipped |
-| Phone app | 290 (line coverage 91.1%) |
-| Admin website | 81 (coverage 87.8%) |
-
 **The rule the project has followed:** no commit unless the gate for the changed part passes. If a test fails, fix the code or, if the behaviour really should change, change the test and say why in the commit.
+
+### 12.1 How many tests there are
+
+![Tests in each part](report/img/chart-tests.png)
+
+| Part | Tests at the latest full run | Date |
+|---|---|---|
+| Backend unit tests | 356 | 3 December 2026 (the gate picture above) |
+| Backend end-to-end tests | 21 | 3 December 2026 |
+| Backend database tests | 611 (95.4% of lines) | 1 December 2026 |
+| Whole workflows on the live system | 14 | 1 December 2026 |
+| AI service | 147, and 1 skipped (it would call the real Claude) | 1 December 2026 |
+| Phone app | 310 (line coverage 91.7%), and 4 flows on the emulator | 1 December 2026 |
+| Admin website | 81 (coverage 87.8%) | 1 October 2026 (unchanged since) |
+| The API with Postman's runner | 48 requests, 86 checks | 3 December 2026 (section 5.10) |
+
+### 12.2 Speed and load tests
+
+`npm run perf` in `3-application-logic\backend` starts the real system on a fresh test database and runs 500 synthetic clinicians against it, each doing what the app does during a working day (open the app, pull changes, list and open patients, save a record). It also asks for AI analyses while they work, sends 100 phones' offline changes at the same moment, and signs 500 people in. It fails on any wrong answer or server error; the speed is measured and reported. Run it from PowerShell with Git's tools on the path (it needs openssl):
+
+```powershell
+$env:PATH = "C:\Program Files\Git\mingw64\bin;" + $env:PATH
+cd 3-application-logic\backend
+npm run perf
+```
+
+On 2 December 2026, **all 8 stages passed with 0 errors** in about 22,000 requests. The same test from 28 September, when the databases ran in Docker, is drawn next to it:
+
+![The load test, September and December](report/img/chart-speed.png)
+
+| Stage | 28 September | 2 December |
+|---|---|---|
+| Main run: 500 users, about 99 requests a second | P95 156 ms | **P95 27 ms** |
+| Stress: 500 users acting every second | 133 requests a second, P95 5.1 s | **256 requests a second**, P95 2.0 s |
+| AI analyses, one a second (the pipeline, with the mock models) | P95 545 ms | P95 173 ms |
+| 20 AI analyses at the same moment | P95 1,027 ms | P95 497 ms |
+| Sync: 100 phones × 20 changes at once | 18.3 s per phone | **4.8 s** per phone; all 2,000 saved once |
+| 500 sign-ins, 25 at a time | P95 2.4 s | P95 3.1 s (Argon2id is slow on purpose) |
+
+P95 means 95 out of 100 requests were at least this fast. The databases on the PC itself, without Docker's virtual network, are the main reason for the change. The proposal's targets (an AI result within 3 seconds, 500 users at once without slowing down, no offline change lost or saved twice) are met; the details are in [performance.md](performance.md).
+
+### 12.3 1,000 people signing in at the same moment
+
+`test/performance/login-burst.perf-spec.ts` sends **1,000 sign-ins in the same instant**, with no batching, while a clinician asks for two analyses with the trained models (clinical values only, and an MRI exam with a slide). Each person then opens the app. It is skipped unless you ask for it:
+
+```powershell
+cd 3-application-logic\backend
+$env:PERF_BURST = '1'; npx jest --config ./test/jest-perf.json login-burst
+```
+
+![1,000 sign-ins at once](report/img/chart-rush.png)
+
+- **The first run** found that nobody's sign-in finished until almost all had: half the people waited 110 seconds, and every signed-in request waited behind the password checks (2.6 s for the first request). The reason is in section 5.5: the password checks filled Node's 4 worker threads.
+- **After the fix** (`ConcurrencyGate`), half the people were signed in after 68 s, and a signed-in person's first request took 14 ms (P50) instead of 2.6 s. Everyone was signed in after 137 s instead of 113 s, because the password checks now have one thread fewer. All 1,000 sign-ins worked in both runs, and the readiness check never failed after the fix.
+- **What it means:** 1,000 people pressing *Sign in* in the same second is far beyond normal use. The app signs in rarely, and it renews its 15-minute token without checking the password again. On a server, more backend copies or more worker threads (`UV_THREADPOOL_SIZE`) raise the limit.
+
+The test sends the whole crowd at once and follows the analyses while it is running:
+
+![login-burst.perf-spec.ts](report/img/code-perf-rush.png)
+
+### 12.4 Attack tests
+
+61 attacks against a second copy of the backend found one fault (a 500 for very deeply nested JSON), which was fixed; afterwards all 61 were refused or harmless. Section 5.5 lists them, and the security folder of the API collection (section 5.10) repeats the most important ones in every run.
 
 ## 13. Git and GitHub
 
@@ -854,7 +1132,7 @@ git pull origin main             # get changes from GitHub
 
 The prototype runs on synthetic data. These are still needed before any real use, and none of them is a programming task alone:
 
-- **Trained and evaluated AI models.** The mocks stay labelled until then.
+- **The AI models tested on Zambian patients and scanners.** The five trained models were evaluated only on public Dutch data (PI-CAI, PANDA; section 8.2). Model 5 also needs to be re-saved with the owner's version 2 notebook, so that its score is a calibrated percentage again.
 - **A clinician's sign-off** of the knowledge base, and **human-verified Bemba and Nyanja** translations.
 - **A data-protection review** under Zambia's Data Protection Act (2021) and ethics approval, covering the speech service and, if used, Claude and Firebase push.
 - **MongoDB access control switched on**, and a proper server with HTTPS, backups and monitoring. The list is in [security-review.md](security-review.md), items R-1 to R-8.
@@ -873,8 +1151,11 @@ The prototype runs on synthetic data. These are still needed before any real use
 | Security | [security.md](security.md), [security-review.md](security-review.md), [access-matrix.md](access-matrix.md) |
 | The chatbot's design | [chatbot-plan.md](chatbot-plan.md), [ADR-009](decisions/ADR-009-offline-extractive-chatbot.md), [ADR-010](decisions/ADR-010-claude-for-chat-answers.md), [ADR-013](decisions/ADR-013-hybrid-retrieval-medcpt.md) |
 | Push notifications | [ADR-014](decisions/ADR-014-push-notifications-fcm.md), and section 18 above |
-| Swapping the mock AI models for real ones | [ai-model-integration-guide.md](ai-model-integration-guide.md) |
+| How the AI models were plugged in, and how to add another | [ai-model-integration-guide.md](ai-model-integration-guide.md), [ADR-015](decisions/ADR-015-owner-trained-research-models.md) |
+| How each trained model was tested | [ai-model-test-report.md](ai-model-test-report.md) |
 | Speed and load | [performance.md](performance.md), [scalability.md](scalability.md) |
+| Testing the API in Postman or Insomnia | [2-api-gateway/collections/README.md](../2-api-gateway/collections/README.md), and every request with an example in [api-endpoints.txt](../2-api-gateway/api-endpoints.txt) |
+| The user survey | [survey/README.md](survey/README.md) |
 
 ## 17. Updating this manual
 
@@ -897,6 +1178,9 @@ powershell -ExecutionPolicy Bypass -File $report all
 - The quality gate's `docs` target runs `check`. It warns when a code picture shows code that has changed since the picture was taken.
 - Every step, what it needs, and what to do when one stops: [report/tools/README.md](report/tools/README.md).
 - The same tool draws the **diagrams for the final-year report** (use cases, data flow, activity, sequence, state, class, database, API, architecture, timelines) from text files in `docs/report/diagrams`: `report.ps1 diagrams figures`. They are listed, with captions, in [report-figures.md](report-figures.md).
+- `report.ps1 charts` draws the **charts** from the stored results: the load tests (`var/perf`, summarised in `docs/report/data/measurements.json`), the models' evaluations, the API run and the test counts in `contents.py`. Each chart is also saved as an SVG in `docs/report/charts`, for Word or Figma.
+- `report.ps1 api` runs the **Postman collection** with Newman against the running system and photographs the result (section 5.10). The `terminals` step also photographs the **databases** and the **pipeline** run (sections 5.9 and 6.7). Both make throwaway synthetic accounts and a synthetic patient in the development database each time they run.
+- The **phone screenshots** of the clinician's work and the AI report (section 10.5) were taken on the emulator with `report.ps1 phone NAME`, one screen at a time, after the synthetic patient was set up through the API.
 
 A PDF of this manual is in [report/PCa-mHealth-operations-manual.pdf](report/PCa-mHealth-operations-manual.pdf), and a web page (open it in a browser) in [report/operations-manual.html](report/operations-manual.html).
 
@@ -948,3 +1232,29 @@ Patients can get a notification on their phone when a screening record is added,
 **To switch it off,** empty `FCM_SERVICE_ACCOUNT_FILE` and restart the backend.
 
 **If the backend stops at start-up** with a message that begins *FCM_SERVICE_ACCOUNT_FILE*, the path is wrong or the file is not the service-account key from step 5. The message says which; it never shows the key.
+
+## 19. Demo data and the survey
+
+### 19.1 Demo data
+
+`D:\Final Year Project\demo-data` holds synthetic files to try every part of the system. It is outside the repository on purpose, so that no medical-looking file is ever committed.
+
+| Folder or file | What it is | Use it for |
+|---|---|---|
+| `mri-exam\t2w.mha`, `adc.mha`, `hbv.mha` | a synthetic MRI exam (a computer-made "phantom", not a person) | *Images and slides › Add a file*, type MRI, each with its sequence; then an analysis runs the U-Net and the ResNet-50 |
+| `slides\synthetic-he-slide-1.tiff`, `-2.tiff` | synthetic H&E slides | upload as a pathologist; the analysis then runs the slide model |
+| `small-test-files\` | tiny DICOM and TIFF files, and a file that only pretends to be DICOM | upload checks (the fake one is refused) |
+| `synthetic-patients.csv` | 8 made-up patients with their screening values, and what each should show | entering patients by hand in the app |
+| `tools\make_phantom.py`, `make_he_slide.py` | the scripts that made the files | making more |
+| `README.md` | the demo accounts, and links to the public datasets | |
+
+The AI results from these files have no medical meaning: they only show that the pieces work together. For checks on real (public, anonymised) data, the README links to the PI-CAI MRI exams and labels, the PANDA biopsy slides and the Medical Segmentation Decathlon. Keep such data outside the repository too.
+
+### 19.2 The user survey
+
+[docs/survey](survey/README.md) has a Google Form survey that asks health workers and community members whether the app would be useful, as evidence of user research for the report.
+
+- `create-survey-form.gs` is a Google Apps Script. Pasted into a new script at script.google.com and run as `createSurvey`, it builds the form in your own Google account: 6 pages and 32 questions (19 agreement statements on a 5-point scale), consent first, with separate pages for health workers and community members. The statements follow the Technology Acceptance Model (usefulness, ease of use, intention to use) and the Health Belief Model.
+- After the answers are in, `summariseResponses` adds a *Summary* sheet: averages, percentages, health workers against community members, and Cronbach's alpha for each scale.
+- [questionnaire.md](survey/questionnaire.md) is the same questions on paper, made from the script.
+- **Before sending it:** ask your supervisor which ethics approval the survey needs, then fill in your name, your supervisor, your contact and the ethics reference at the top of the script. Collect no answers before the approval. For interviews, read each question aloud and enter the answers in the form yourself, choosing the interview option, so every interview is saved and dated. The full steps are in the [README](survey/README.md).

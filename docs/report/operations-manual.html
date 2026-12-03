@@ -124,7 +124,7 @@ footer { max-width: 78rem; margin-inline: auto; padding-inline: 1rem; padding-bl
   <h1>PCa mHealth: how it was built, and how to run it yourself</h1>
   <p>The backend, the databases, Docker, the AI service, the chatbot, the phone app and the admin website:
   how each was made, and how to start, check, change and repair it without an AI assistant.</p>
-  <div class="meta"><span>Made on 1 December 2026</span><span>Code pictures from commit 50184fb with uncommitted changes</span><span>Synthetic data only</span><span>Not a medical device</span></div>
+  <div class="meta"><span>Made on 3 December 2026</span><span>Code pictures from commit 8aa2504</span><span>Synthetic data only</span><span>Not a medical device</span></div>
 </header>
 <div class="rule"></div>
 
@@ -132,7 +132,7 @@ footer { max-width: 78rem; margin-inline: auto; padding-inline: 1rem; padding-bl
   <nav class="toc" aria-label="Contents">
     <details id="toc">
       <summary>Contents</summary>
-      <ol><li><a href="#1-the-system-on-one-page">1. The system on one page</a></li><li><a href="#2-what-is-installed-on-this-pc">2. What is installed on this PC</a></li><li><a href="#3-starting-and-stopping">3. Starting and stopping</a></li><li><a href="#4-the-settings-file-env">4. The settings file (.env)</a></li><li><a href="#5-the-backend">5. The backend</a></li><li><a href="#6-the-databases">6. The databases</a></li><li><a href="#7-docker">7. Docker</a></li><li><a href="#8-the-ai-service">8. The AI service</a></li><li><a href="#9-the-chatbot-end-to-end">9. The chatbot, end to end</a></li><li><a href="#10-the-phone-app">10. The phone app</a></li><li><a href="#11-the-admin-website">11. The admin website</a></li><li><a href="#12-tests-and-the-quality-gate">12. Tests and the quality gate</a></li><li><a href="#13-git-and-github">13. Git and GitHub</a></li><li><a href="#14-when-something-goes-wrong">14. When something goes wrong</a></li><li><a href="#15-before-real-patients">15. Before real patients</a></li><li><a href="#16-where-to-read-more">16. Where to read more</a></li><li><a href="#17-updating-this-manual">17. Updating this manual</a></li><li><a href="#18-push-notifications-switching-them-on">18. Push notifications (switching them on)</a></li></ol>
+      <ol><li><a href="#1-the-system-on-one-page">1. The system on one page</a></li><li><a href="#2-what-is-installed-on-this-pc">2. What is installed on this PC</a></li><li><a href="#3-starting-and-stopping">3. Starting and stopping</a></li><li><a href="#4-the-settings-file-env">4. The settings file (.env)</a></li><li><a href="#5-the-backend">5. The backend</a></li><li><a href="#6-the-databases">6. The databases</a></li><li><a href="#7-docker">7. Docker</a></li><li><a href="#8-the-ai-service">8. The AI service</a></li><li><a href="#9-the-chatbot-end-to-end">9. The chatbot, end to end</a></li><li><a href="#10-the-phone-app">10. The phone app</a></li><li><a href="#11-the-admin-website">11. The admin website</a></li><li><a href="#12-tests-and-the-quality-gate">12. Tests and the quality gate</a></li><li><a href="#13-git-and-github">13. Git and GitHub</a></li><li><a href="#14-when-something-goes-wrong">14. When something goes wrong</a></li><li><a href="#15-before-real-patients">15. Before real patients</a></li><li><a href="#16-where-to-read-more">16. Where to read more</a></li><li><a href="#17-updating-this-manual">17. Updating this manual</a></li><li><a href="#18-push-notifications-switching-them-on">18. Push notifications (switching them on)</a></li><li><a href="#19-demo-data-and-the-survey">19. Demo data and the survey</a></li></ol>
     </details>
   </nav>
   <main>
@@ -151,6 +151,47 @@ powershell -ExecutionPolicy Bypass -File 6-infrastructure\scripts\dev-up.ps1</co
       </dl>
     </section>
     
+<p><strong>New in this edition (3 December 2026)</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>What</th>
+<th>Where</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The owner's five trained AI models in place of the mocks, with their accuracy figures</td>
+<td><a href="#8-the-ai-service">8</a></td>
+</tr>
+<tr>
+<td>The clinician's screens: screening form with symptoms, consent, MRI and slide uploads, and the AI report</td>
+<td><a href="#105-what-it-looks-like">10.5</a></td>
+</tr>
+<tr>
+<td>The databases and one request through the backend pipeline, from the command line</td>
+<td><a href="#59-one-ai-analysis-through-the-pipeline">5.9</a>, <a href="#67-the-databases-from-the-command-line">6.7</a></td>
+</tr>
+<tr>
+<td>Two fixes from the attack and load tests: deeply nested JSON, and sign-ins in a crowd</td>
+<td><a href="#55-security-that-is-built-in">5.5</a></td>
+</tr>
+<tr>
+<td>Testing the API with Postman and Insomnia</td>
+<td><a href="#510-testing-the-api-with-postman-and-insomnia">5.10</a></td>
+</tr>
+<tr>
+<td>Speed, load and the 1,000-user rush, as charts</td>
+<td><a href="#12-tests-and-the-quality-gate">12</a></td>
+</tr>
+<tr>
+<td>Demo data and the user survey</td>
+<td><a href="#19-demo-data-and-the-survey">19</a></td>
+</tr>
+</tbody>
+</table></div>
+
+<hr />
 <h2 id="1-the-system-on-one-page">1. The system on one page</h2>
 <p>PCa mHealth helps clinics in Zambia screen for prostate cancer. Clinicians register patients and record screenings on a phone, also without internet. Pathologists review slides. Patients see their own results, read or listen to health information, and ask an assistant questions. Administrators manage accounts on a website.</p>
 <p><strong>The pieces</strong></p>
@@ -188,8 +229,8 @@ powershell -ExecutionPolicy Bypass -File 6-infrastructure\scripts\dev-up.ps1</co
 </tr>
 <tr>
 <td>AI service</td>
-<td>The AI models (labelled mock models for now) and the chatbot's search</td>
-<td>FastAPI (Python 3.14)</td>
+<td>The owner's five trained AI models (MRI, clinical values, biopsy slides, and their combination) and the chatbot's search</td>
+<td>FastAPI (Python 3.14); Keras 3 on PyTorch (CPU), XGBoost, SimpleITK</td>
 <td><code>4-ai-intelligence-layer/ai-services</code></td>
 <td>http://127.0.0.1:8000</td>
 </tr>
@@ -237,7 +278,9 @@ Backend (NestJS)
 - Flutter, because one codebase gives Android and iPhone apps with good offline support (ADR-001).
 - NestJS with PostgreSQL and MongoDB, and a separate Python service for AI, because AI libraries live in Python while the rest benefits from TypeScript's type checks (ADR-003).
 - A website for administrators instead of phone screens, because administration is desk work (ADR-005).
-- A chatbot that only answers from reviewed documents, because a health assistant must never invent medical text (ADR-009, ADR-010).</p>
+- A chatbot that only answers from reviewed documents, because a health assistant must never invent medical text (ADR-009, ADR-010).
+- The owner's own trained models behind the same AI contract as the mocks, so the backend and the app did not change when they arrived (ADR-015).</p>
+<p><strong>The architecture in one sentence:</strong> a client–server system in six layers (presentation, API gateway, application logic, AI, data, infrastructure). The phone app works offline first; the backend is one NestJS application divided into modules (a modular monolith); the AI runs as a separate Python service behind a job queue (the backend answers 202 at once and the app asks for the result); and each kind of data goes to the store that suits it (PostgreSQL for records, MongoDB for documents, files on disk). The diagram is <a href="https://github.com/deedeestephen/final-year-project/blob/main/docs/report-figures.md" target="_blank" rel="noopener">Figure 3.21 in report-figures.md</a>.</p>
 <h2 id="2-what-is-installed-on-this-pc">2. What is installed on this PC</h2>
 <p>Checked on 30 September 2026:</p>
 <div class="scroll"><table>
@@ -342,7 +385,7 @@ powershell -ExecutionPolicy Bypass -File 6-infrastructure\scripts\dev-up.ps1
 </tr>
 <tr>
 <td>http://127.0.0.1:8000/v1/health</td>
-<td><code>"status":"ok"</code>; <code>chat_writer</code> says <code>quotes</code> (or <code>claude:…</code> when Claude is switched on); <code>chat_retrieval</code> says <code>keywords+meaning (MedCPT)</code> a few seconds after start-up (section 9.4)</td>
+<td><code>"status":"ok"</code>; <code>mode</code> says <code>research-model</code> when the trained models are in use (section 8); <code>chat_writer</code> says <code>quotes</code> (or <code>claude:…</code> when Claude is switched on); <code>chat_retrieval</code> says <code>keywords+meaning (MedCPT)</code> a few seconds after start-up (section 9.4)</td>
 </tr>
 <tr>
 <td>http://localhost:5173</td>
@@ -438,6 +481,7 @@ npm run dev     # then open http://localhost:5173
 </ul>
 <div class="cmd"><button class="copy" type="button">Copy</button><div class="cmd plain"><pre><code>powershell -ExecutionPolicy Bypass -File 6-infrastructure\scripts\dev-up.ps1 -ResetDemoPasswords
 </code></pre></div></div>
+<p><strong>Throwaway test accounts.</strong> Automated tests (and the API collections in section 5.10) never use the demo accounts, because those ask for a new password at their first sign-in. In <code>3-application-logic\backend</code>, <code>npm run e2e:user</code> makes a synthetic clinician in the demo clinic and prints its e-mail and password; add <code>-- --role patient</code>, <code>-- --role pathologist</code> or <code>-- --role admin</code> for the other roles. The patient comes linked to a synthetic clinic record with one screening, one consent and one message.</p>
 <h2 id="4-the-settings-file-env">4. The settings file (.env)</h2>
 <p><code>.env</code> sits in the project folder. It holds every setting and every secret: database passwords, the keys that sign sessions, the key that encrypts personal fields.</p>
 <ul>
@@ -547,6 +591,8 @@ npm run dev     # then open http://localhost:5173
 <h3 id="52-how-it-starts">5.2 How it starts</h3>
 <p><code>main.ts</code> is the first file that runs. It reads <code>.env</code>, builds the application, applies the security settings and starts listening on the port.</p>
 <figure class="wide"><img class="shot" loading="lazy" decoding="async" alt="main.ts" src="img/code-backend-main.png" /></figure>
+<p><code>main.ts</code> calls <code>configureApp</code>, which sets up the web layer in the order a request meets it: a request number for the logs, the <code>/api/v1</code> prefix, security headers (Helmet), which websites may call the API (CORS), and the body reader with its size limit and its depth check (section 5.5). The end-to-end tests call the same function, so they test exactly what runs.</p>
+<figure class="wide"><img class="shot" loading="lazy" decoding="async" alt="configure-app.ts" src="img/code-backend-configure-app.png" /></figure>
 <h3 id="53-four-guards-on-every-request">5.3 Four guards on every request</h3>
 <p><code>app.module.ts</code> registers four guards that run on <strong>every</strong> route, in this order. A route is closed unless the code says otherwise ("deny by default").</p>
 <figure class="wide"><img class="shot" loading="lazy" decoding="async" alt="The guards in app.module.ts" src="img/code-backend-guards.png" /></figure>
@@ -603,14 +649,26 @@ npm run dev     # then open http://localhost:5173
 <td>Every request body is validated against its DTO; unknown fields are rejected</td>
 </tr>
 <tr>
+<td>Deeply nested JSON</td>
+<td>Refused with <code>400 JSON_TOO_DEEP</code> before it is read, when it is nested more than 32 levels (added 2 December 2026)</td>
+</tr>
+<tr>
 <td>Uploads</td>
-<td>Size limits, file-type checks by content, DICOM header checks</td>
+<td>Size limits, file-type checks by content, DICOM header checks; slides lose their label pictures and identifying tags before the AI sees them</td>
+</tr>
+<tr>
+<td>A crowd signing in</td>
+<td>Password checks use at most 3 of Node's 4 worker threads, so signed-in people are never held up (added 2 December 2026)</td>
 </tr>
 </tbody>
 </table></div>
 <p>The audit chain is enforced by the database itself, not only by the application:</p>
 <figure class="wide"><img class="shot" loading="lazy" decoding="async" alt="The audit log trigger" src="img/code-db-audit-chain.png" /></figure>
-<p>On the admin website, <strong>Audit log › Check integrity</strong> re-computes the whole chain.</p>
+<p>On the admin website, <strong>Audit log › Check integrity</strong> re-computes the whole chain. The newest rows, and how each one carries the hash of the row before it, are in section 6.7.</p>
+<p><strong>What the attack tests found (2 December 2026).</strong> 61 attacks were run against a second copy of the backend (port 3100, same database), so the running system was not slowed down. They tried SQL injection in sign-in, searches, ids, paging and the sync cursor (including <code>UNION SELECT</code>, <code>DROP TABLE</code> and the time-based <code>pg_sleep</code>); SQL stored in names and notes; MongoDB operators such as <code>$where</code>; extra fields; forged and tampered tokens; wrong roles; very large, malformed and deeply nested bodies; an <code>.exe</code> renamed <code>.dcm</code>; 400 requests at once from one account; and 15 password guesses. SQL injection cannot work here, because every query is parameterised by Prisma. Every attack was refused or harmless, except one kind: a body nested 20,000 or more levels deep made the validation step run out of stack and answer 500. The server kept working, but a refusal is right, so a depth check now runs before the body is read. After the fix: 61 of 61. The list is in <a href="https://github.com/deedeestephen/final-year-project/blob/main/docs/security.md" target="_blank" rel="noopener">security.md</a>.</p>
+<figure class="wide"><img class="shot" loading="lazy" decoding="async" alt="http-middleware.ts: the depth check" src="img/code-backend-deep-json.png" /></figure>
+<p>The second fix came from the 1,000-user test (section 12.3). Checking a password with Argon2 is slow on purpose, and it runs on Node's small pool of 4 worker threads, which also signs every token. In a crowd, the password checks filled the pool and everyone waited. A small gate now lets password checks use at most 3 threads at a time; the others wait their turn in order:</p>
+<figure class="wide"><img class="shot" loading="lazy" decoding="async" alt="password.ts: ConcurrencyGate" src="img/code-backend-password-gate.png" /></figure>
 <h3 id="56-backend-commands">5.6 Backend commands</h3>
 <p>Run these in <code>3-application-logic\backend</code>:</p>
 <div class="scroll"><table>
@@ -683,6 +741,83 @@ npm run dev     # then open http://localhost:5173
 <li>Run <code>npm run openapi:export</code> and <code>npm run access:matrix</code>.</li>
 <li>Run the gate: <code>powershell -ExecutionPolicy Bypass -File 6-infrastructure\scripts\quality-gate.ps1 backend</code>.</li>
 </ol>
+<h3 id="59-one-ai-analysis-through-the-pipeline">5.9 One AI analysis through the pipeline</h3>
+<p>This picture is one real run of <code>node docs\report\tools\pipeline-run.mjs</code> against the running system. It makes a throwaway clinician, registers a synthetic patient and follows one analysis from start to finish. Every call goes through the same steps as the phone app's: the web layer (5.2), the four guards (5.3), validation, the service, the databases and the audit log.</p>
+<figure class="wide"><img class="shot" loading="lazy" decoding="async" alt="The backend pipeline, step by step" src="img/term-pipeline.png" /></figure>
+<p>What happens in order:</p>
+<ol>
+<li><strong>Ready?</strong> <code>/health/ready</code> checks PostgreSQL, MongoDB and the AI service.</li>
+<li><strong>Sign-in</strong> returns a 15-minute access token.</li>
+<li><strong>The patient and the screening record</strong> are saved in PostgreSQL. The name is encrypted, and the server works out the PSA density itself.</li>
+<li><strong>No consent, no analysis:</strong> the first request is refused with <code>409 CONSENT_REQUIRED</code>.</li>
+<li><strong>With consent,</strong> the request is accepted at once with <code>202</code> and a job in the state <code>QUEUED</code>. The backend does not make the phone wait for the AI.</li>
+<li><strong>The job runner</strong> claims the job (<code>RUNNING</code>), sends the inputs to the AI service, stores the report in MongoDB, and marks the job <code>SUCCEEDED</code> with an audit entry, in one transaction. Clinical values alone take well under a second; an MRI exam with a slide takes about 2 to 3 minutes on this laptop.</li>
+<li><strong>The report</strong> says which models ran, which did not and why, and the accuracy figures of the versions that ran.</li>
+</ol>
+<p>The job runner is this function in <code>ai.service.ts</code>:</p>
+<figure class="wide"><img class="shot" loading="lazy" decoding="async" alt="ai.service.ts: run()" src="img/code-backend-ai-run.png" /></figure>
+<h3 id="510-testing-the-api-with-postman-and-insomnia">5.10 Testing the API with Postman and Insomnia</h3>
+<p><code>2-api-gateway/collections</code> has ready-made requests for both programs: <strong>48 requests in 10 folders</strong>, in the order a real session uses them, each with checks on the answer. Its <a href="https://github.com/deedeestephen/final-year-project/blob/main/docs/../2-api-gateway/collections/README.md" target="_blank" rel="noopener">README</a> gives the import steps.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Folder</th>
+<th>What it checks</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0. Health</td>
+<td>the server, its databases and the AI service answer</td>
+</tr>
+<tr>
+<td>1. Sign in and tokens</td>
+<td>an unknown e-mail is refused; sign-in; <em>who am I</em>; the session is renewed</td>
+</tr>
+<tr>
+<td>2. Patients and screening records</td>
+<td>register, list, open, update with the version last seen, a record (PSA density worked out), a free PSA above the total refused</td>
+</tr>
+<tr>
+<td>3. Consent and AI analysis</td>
+<td>refused without consent (409); consent; the analysis; the model list and accuracy; the result (Postman repeats it until it is ready); the explanations</td>
+</tr>
+<tr>
+<td>4. Assistant</td>
+<td>an answer with its sources; an emergency sent to urgent care</td>
+</tr>
+<tr>
+<td>5. Sync and notifications</td>
+<td>the phone's pull and the message list</td>
+</tr>
+<tr>
+<td>6. Patient app</td>
+<td>the patient's own record; another patient's list refused (403)</td>
+</tr>
+<tr>
+<td>7. Administrator</td>
+<td>users, roles, the audit chain check, activity, the FHIR summary</td>
+</tr>
+<tr>
+<td>8. Security checks</td>
+<td>no token (401), wrong role (403), SQL injection in sign-in and search, an extra field, a bad id, JSON nested too deeply</td>
+</tr>
+<tr>
+<td>9. Sign out</td>
+<td>the signed-out token no longer works</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>In Postman:</strong> import the two Postman files, choose the environment <em>PCa mHealth - local</em>, type the three passwords into it (throwaway accounts, section 3.6), and click <strong>Run collection</strong>. <strong>In Insomnia:</strong> import <code>PCa-mHealth.insomnia.json</code> and use the Collection Runner. The three files are written by <code>build.mjs</code> from one list, so the two programs always test the same thing. No password is ever written into them.</p>
+<p>This is part of that list, the security folder:</p>
+<figure class="wide"><img class="shot" loading="lazy" decoding="async" alt="build.mjs: the security checks" src="img/code-api-collection.png" /></figure>
+<p><strong>The latest run.</strong> <code>report.ps1 api</code> runs the same collection with <strong>Newman</strong>, Postman's own command-line runner, against the running system. On 3 December 2026: <strong>48 of 48 requests and 86 of 86 checks passed in 8.0 seconds</strong>, with the trained models answering.</p>
+<figure class="wide"><img class="shot" loading="lazy" decoding="async" alt="Newman's summary" src="img/api-run-summary.png" /></figure>
+<figure class="wide"><img class="shot" loading="lazy" decoding="async" alt="Every request and its checks" src="img/api-run-requests.png" /></figure>
+<figure class="wide"><img class="web" loading="lazy" decoding="async" alt="How long each request took" src="img/chart-api.png" /></figure>
+<p>Sign-ins take 200 to 300 ms because passwords are checked with Argon2id, which is slow on purpose. The chat question takes the longest because the meaning search runs a language model. Everything else answers in under 50 ms.</p>
+<p>The AI result that Postman received, word for word (only the first 80 lines):</p>
+<figure class="wide"><img class="shot" loading="lazy" decoding="async" alt="The AI analysis result in the API" src="img/api-ai-result.png" /></figure>
 <h2 id="6-the-databases">6. The databases</h2>
 <h3 id="61-what-is-stored-where">6.1 What is stored where</h3>
 <div class="scroll"><table>
@@ -794,7 +929,21 @@ npm run dev     # then open http://localhost:5173
 <p>The copy tool walks through every collection and copies its rules, its indexes and its documents:</p>
 <figure class="wide"><img class="shot" loading="lazy" decoding="async" alt="copy-mongo.ts" src="img/code-db-copy-mongo.png" /></figure>
 <h3 id="66-how-the-databases-were-moved-onto-this-pc">6.6 How the databases were moved onto this PC</h3>
-<p>Until 29 September 2026 PostgreSQL and MongoDB ran inside Docker. They were moved to the servers installed on the PC in six steps: create the login and database, dump and restore PostgreSQL, create the MongoDB login, copy the collections, change two lines in <code>.env</code>, and switch the Docker copies off. Every table had the same number of rows afterwards, and the audit chain still verified. The exact commands, and how to switch back, are in <a href="https://github.com/deedeestephen/final-year-project/blob/main/docs/local-databases.md" target="_blank" rel="noopener">local-databases.md</a>.</p>
+<p>Until 29 September 2026 PostgreSQL and MongoDB ran inside Docker. They were moved to the servers installed on the PC in six steps: create the login and database, dump and restore PostgreSQL, create the MongoDB login, copy the collections, change two lines in <code>.env</code>, and switch the Docker copies off. Every table had the same number of rows afterwards, and the audit chain still verified. The exact commands, and how to switch back, are in <a href="https://github.com/deedeestephen/final-year-project/blob/main/docs/local-databases.md" target="_blank" rel="noopener">local-databases.md</a>. The move also made the system faster under load (section 12.2).</p>
+<h3 id="67-the-databases-from-the-command-line">6.7 The databases from the command line</h3>
+<p>These pictures are the real databases on this PC on 3 December 2026, read with <code>psql</code> (it comes with PostgreSQL 18) and a small read-only Node script. The queries are in <code>docs/report/tools/sql</code>. They read counts, model versions and hashes only, never names or results. Every row comes from the synthetic demo data and from test runs.</p>
+<p><strong>How much is stored:</strong></p>
+<figure class="wide"><img class="shot" loading="lazy" decoding="async" alt="PostgreSQL: rows per table" src="img/term-db-counts.png" /></figure>
+<p><strong>The AI model registry and the newest analyses.</strong> Only the versions the AI service runs now are <code>ACTIVE</code>; older and mock versions are <code>REGISTERED</code>. The newest analysis used all five models (an MRI exam and a slide) and took about two minutes; clinical values alone take a fraction of a second.</p>
+<figure class="wide"><img class="shot" loading="lazy" decoding="async" alt="PostgreSQL: ai_models and ai_jobs" src="img/term-db-ai.png" /></figure>
+<p><strong>The audit log.</strong> Each row's <code>prev_hash</code> is the <code>row_hash</code> of the row before it, so a row that is changed or removed breaks the chain, and <strong>Check integrity</strong> on the admin website finds it. (The numbers in <code>seq</code> go up by two because both the table's default and the trigger take a number from the same sequence; the chain does not depend on them.)</p>
+<figure class="wide"><img class="shot" loading="lazy" decoding="async" alt="PostgreSQL: the newest audit rows" src="img/term-db-audit.png" /></figure>
+<p><strong>MongoDB.</strong> All four collections have a validator that the server checks on every write (section 6.3). The newest AI report is shown without its patient reference:</p>
+<figure class="wide"><img class="shot" loading="lazy" decoding="async" alt="MongoDB: collections and the newest AI report" src="img/term-db-mongo.png" /></figure>
+<p>To look yourself: <code>node docs\report\tools\db-peek.mjs</code> for MongoDB, and for PostgreSQL:</p>
+<div class="cmd"><button class="copy" type="button">Copy</button><div class="cmd plain"><pre><code>$env:PGPASSWORD = &quot;&lt;the pca password from .env&gt;&quot;
+&amp; &quot;C:\Program Files\PostgreSQL\18\bin\psql.exe&quot; -h localhost -U pca -d pca_mhealth -X -f docs\report\tools\sql\counts.sql
+</code></pre></div></div>
 <h2 id="7-docker">7. Docker</h2>
 <p>Docker runs a program in a sealed box called a <strong>container</strong>, with its data in a <strong>volume</strong> that survives restarts. This project uses Docker only for helper services, so nothing has to be installed for them.</p>
 <p><code>6-infrastructure/docker/docker-compose.yml</code> lists the containers:</p>
@@ -878,7 +1027,156 @@ docker compose -f $compose --env-file .env stop         # stop, keep the data
 </tr>
 </tbody>
 </table></div>
-<p><strong>The models (<a href="https://github.com/deedeestephen/final-year-project/blob/main/docs/decisions/ADR-015-owner-trained-research-models.md" target="_blank" rel="noopener">ADR-015</a>).</strong> Your five trained models run here once they are installed: the U-Net (prostate and lesion outlines), the ResNet-50 (MRI slices), the clinical ANN (with and without PI-RADS), the MIL model for biopsy slides and the XGBoost fusion. Without them the service falls back to labelled development mocks (<em>"DEVELOPMENT MOCK DATA — NOT A CLINICAL RESULT"</em>). The test results are in <a href="https://github.com/deedeestephen/final-year-project/blob/main/docs/ai-model-test-report.md" target="_blank" rel="noopener">ai-model-test-report.md</a>; until Model 5 is re-saved, its score is shown without a cut-off.</p>
+<h3 id="81-the-five-trained-models">8.1 The five trained models</h3>
+<p>The owner trained five models on Kaggle, on public data, and the AI service runs them (<a href="https://github.com/deedeestephen/final-year-project/blob/main/docs/decisions/ADR-015-owner-trained-research-models.md" target="_blank" rel="noopener">ADR-015</a>). The backend sends what the patient has; the service's model router runs every model whose inputs are there, and the combination model joins their results:</p>
+<figure class="wide"><img class="web" loading="lazy" decoding="async" alt="The five models and what each needs" src="figures/component-ai-models.png" /></figure>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Model</th>
+<th>What it reads</th>
+<th>What it gives</th>
+<th>Explanation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1. U-Net</td>
+<td>the MRI exam: three volume files (T2W, ADC, high b-value DWI)</td>
+<td>the prostate's outline and volume; the lesion outline (5 fold models averaged): its highest probability and its volume</td>
+<td>none</td>
+</tr>
+<tr>
+<td>2. ResNet-50</td>
+<td>the same MRI exam, slice by slice</td>
+<td>a score: the mean of the 3 most suspicious slices, averaged over 5 fold models</td>
+<td>Grad-CAM heatmap on the slice</td>
+</tr>
+<tr>
+<td>3. ANN</td>
+<td>age, PSA, prostate volume, PSA density and, when known, PI-RADS</td>
+<td>a score, with and without PI-RADS</td>
+<td>SHAP: how much each value moved the score</td>
+</tr>
+<tr>
+<td>4. Patch-CNN + MIL</td>
+<td>up to 2 H&amp;E biopsy slides, de-identified by the backend</td>
+<td>the ISUP grade group from the 16 tiles with the most tissue, and the chance of grade group 2 or higher (5 fold models averaged)</td>
+<td>none: this version gives every tile the same weight</td>
+</tr>
+<tr>
+<td>5. XGBoost fusion</td>
+<td>the clinical values and the results of models 1 to 3</td>
+<td>a combined score, with or without MRI</td>
+<td>SHAP</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li>A model runs only when it has its inputs. The report lists the others, each with its reason, for example <em>"Needs a whole MRI exam as three volume files"</em>.</li>
+<li>Without the model files, or with <code>AI_MODELS=mock</code> in <code>.env</code>, the service uses labelled development mocks (<em>"DEVELOPMENT MOCK DATA — NOT A CLINICAL RESULT"</em>).</li>
+<li><strong>Model 5 gives no percentage for now.</strong> The saved file stopped training after 18 trees, so its scores are squeezed into a narrow band (0.44 to 0.57 without MRI). The report gives it as <em>"Combined score 0.56"</em>, says to compare patients by it, and applies no cut-off. The owner's version 2 notebook re-saves the model; once it is installed again, the percentage and the cut-off come back.</li>
+<li>DRE, free PSA, biopsy history, family history and symptoms are recorded and sent, but the models do not use them, because they are not in the PI-CAI data the models learnt from. The report says so.</li>
+</ul>
+<p>How the fusion decides what it may say (<code>app/research/providers.py</code>):</p>
+<figure class="wide"><img class="shot" loading="lazy" decoding="async" alt="providers.py: the fusion's score" src="img/code-ai-fusion-score.png" /></figure>
+<p>Model 4 prepares a slide exactly as the owner's notebook did (level 1 of the slide, 16 tiles of 256 × 256 pixels with the most tissue, stain normalisation), then its five fold models grade it:</p>
+<figure class="wide"><img class="shot" loading="lazy" decoding="async" alt="histopathology.py" src="img/code-ai-slide-grade.png" /></figure>
+<p>Before a slide goes to the AI, the backend makes a copy without the label and macro pictures and without identifying tags (security review item R-1). A slide that cannot be cleaned is not sent, and the app says <em>Not sent to the AI</em> with the reason:</p>
+<figure class="wide"><img class="shot" loading="lazy" decoding="async" alt="deidentify-slides.ts" src="img/code-backend-slide-deidentify.png" /></figure>
+<p>The models were tested one by one and together; the results are in <a href="https://github.com/deedeestephen/final-year-project/blob/main/docs/ai-model-test-report.md" target="_blank" rel="noopener">ai-model-test-report.md</a>.</p>
+<h3 id="82-how-accurate-they-are">8.2 How accurate they are</h3>
+<p>The accuracy figures are never typed in. They come from the owner's notebooks' stored results: every exam or slide was scored by a fold model that had not seen it in training (out-of-fold cross-validation). <code>python -m app.research.evaluation</code> writes them into <code>4-ai-intelligence-layer/model-registry/evaluations</code>, <code>npm run ai:evaluation</code> stores them with each model version (audited), and the report shows the figures of the versions that ran.</p>
+<p><strong>AUC</strong> says how well a model's score separates people with clinically significant cancer from people without it (for the slides: grade group 2 or higher). 0.5 is chance and 1.0 is perfect.</p>
+<figure class="wide"><img class="web" loading="lazy" decoding="async" alt="Accuracy of the five models" src="img/chart-model-auc.png" /></figure>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Model</th>
+<th>AUC (95% range)</th>
+<th>Tested on</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>U-Net (lesion outline)</td>
+<td>0.69 (0.65–0.72)</td>
+<td>1,500 MRI exams, PI-CAI</td>
+</tr>
+<tr>
+<td>ResNet-50</td>
+<td>0.79 (0.77–0.82)</td>
+<td>1,500 MRI exams, PI-CAI</td>
+</tr>
+<tr>
+<td>ANN, with PI-RADS</td>
+<td>0.87 (0.85–0.89)</td>
+<td>1,500 exams, PI-CAI</td>
+</tr>
+<tr>
+<td>ANN, without PI-RADS</td>
+<td>0.71 (0.68–0.74)</td>
+<td>1,500 exams, PI-CAI</td>
+</tr>
+<tr>
+<td>Patch-CNN + MIL</td>
+<td>0.90 (0.90–0.91); quadratic weighted kappa 0.80</td>
+<td>10,614 biopsy slides, PANDA</td>
+</tr>
+<tr>
+<td>XGBoost, with MRI</td>
+<td>0.87 (0.85–0.88)</td>
+<td>1,500 exams, PI-CAI</td>
+</tr>
+<tr>
+<td>XGBoost, without MRI</td>
+<td>0.74 (0.71–0.77)</td>
+<td>1,500 exams, PI-CAI</td>
+</tr>
+</tbody>
+</table></div>
+<p>The same models, hospital by hospital. When the spread is more than 0.05, the report adds <em>"interpret with care"</em>:</p>
+<figure class="wide"><img class="web" loading="lazy" decoding="async" alt="Accuracy by hospital" src="img/chart-model-hospitals.png" /></figure>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Model</th>
+<th>PCNN (350 exams)</th>
+<th>RUMC (800)</th>
+<th>ZGT (350)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>U-Net</td>
+<td>0.63</td>
+<td>0.69</td>
+<td>0.76</td>
+</tr>
+<tr>
+<td>ResNet-50</td>
+<td>0.68</td>
+<td>0.82</td>
+<td>0.84</td>
+</tr>
+<tr>
+<td>ANN, with PI-RADS</td>
+<td>0.79</td>
+<td>0.89</td>
+<td>0.90</td>
+</tr>
+<tr>
+<td>XGBoost, with MRI</td>
+<td>0.77</td>
+<td>0.89</td>
+<td>0.91</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>What these figures do not say.</strong> They are internal figures from three Dutch hospitals and two laboratories, with the settings chosen on the same data, so they may be slightly optimistic. Nobody knows yet how the models do on Zambian patients and scanners (section 15).</p>
+<p>When a model ran its version without MRI, the report shows that version's figures, not the better ones of the full model (fixed on 1 December 2026):</p>
+<figure class="wide"><img class="shot" loading="lazy" decoding="async" alt="ai.service.ts: the figures of the version that ran" src="img/code-backend-accuracy-without-mri.png" /></figure>
+<h3 id="83-installing-running-and-testing">8.3 Installing, running and testing</h3>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -1143,6 +1441,20 @@ flutter run -d emulator-5554 --dart-define=API_BASE_URL=http://10.0.2.2:3000
 <figure class="wide"><img class="shot" loading="lazy" decoding="async" alt="assistant_avatar.dart" src="img/code-app-bot-painter.png" /></figure>
 <h3 id="105-what-it-looks-like">10.5 What it looks like</h3>
 <div class="phones"><figure><img class="phone" loading="lazy" decoding="async" alt="Sign-in" src="img/app-signin.jpg" /><figcaption>Sign-in</figcaption></figure><figure><img class="phone" loading="lazy" decoding="async" alt="Home" src="img/app-home-device.jpg" /><figcaption>Patient home (emulator)</figcaption></figure><figure><img class="phone" loading="lazy" decoding="async" alt="Learn" src="img/app-learn.jpg" /><figcaption>Learn, dark mode</figcaption></figure><figure><img class="phone" loading="lazy" decoding="async" alt="Article" src="img/app-article-device.jpg" /><figcaption>An article being read aloud (emulator)</figcaption></figure><figure><img class="phone" loading="lazy" decoding="async" alt="Clinician" src="img/app-clinician.jpg" /><figcaption>Clinician home, dark mode</figcaption></figure></div>
+<p><strong>A clinician's work, on the emulator.</strong> These are screenshots of the real app on the Galaxy S9+ emulator on 3 December 2026, signed in as a throwaway synthetic clinician. The patient <em>SYNTHETIC Manual Example</em> has a screening record with symptoms, AI consent, the synthetic MRI exam and a synthetic H&amp;E slide from the demo data (section 19), and one analysis by all five trained models.</p>
+<div class="phones"><figure><img class="phone" loading="lazy" decoding="async" alt="Clinician home" src="img/app-clinician-home-device.jpg" /><figcaption>Clinician home</figcaption></figure><figure><img class="phone" loading="lazy" decoding="async" alt="Patients" src="img/app-patients-device.jpg" /><figcaption>Patients (all synthetic)</figcaption></figure><figure><img class="phone" loading="lazy" decoding="async" alt="One patient" src="img/app-patient-detail-device.jpg" /><figcaption>One patient</figcaption></figure><figure><img class="phone" loading="lazy" decoding="async" alt="Screening record" src="img/app-screening-record-device.jpg" /><figcaption>A screening record, with symptoms</figcaption></figure><figure><img class="phone" loading="lazy" decoding="async" alt="The form" src="img/app-form-symptoms-device.jpg" /><figcaption>The screening form: symptoms</figcaption></figure><figure><img class="phone" loading="lazy" decoding="async" alt="Consent" src="img/app-consent-device.jpg" /><figcaption>Consent</figcaption></figure><figure><img class="phone" loading="lazy" decoding="async" alt="Images and slides" src="img/app-images-slides-device.jpg" /><figcaption>The MRI exam and the slide</figcaption></figure><figure><img class="phone" loading="lazy" decoding="async" alt="Add a file" src="img/app-upload-mri-device.jpg" /><figcaption>Adding a file: the MRI sequence</figcaption></figure><figure><img class="phone" loading="lazy" decoding="async" alt="Analyses" src="img/app-ai-list-device.jpg" /><figcaption>This patient's analyses</figcaption></figure></div>
+<p><strong>The AI report</strong>, top to bottom:</p>
+<div class="phones"><figure><img class="phone" loading="lazy" decoding="async" alt="AI results" src="img/app-ai-results-device.jpg" /><figcaption>AI results in the clinic</figcaption></figure><figure><img class="phone" loading="lazy" decoding="async" alt="Report 1" src="img/app-report-1-device.jpg" /><figcaption>The result and the models used</figcaption></figure><figure><img class="phone" loading="lazy" decoding="async" alt="Report 2" src="img/app-report-2-device.jpg" /><figcaption>Each model's result</figcaption></figure><figure><img class="phone" loading="lazy" decoding="async" alt="Report 3" src="img/app-report-3-device.jpg" /><figcaption>The combined score and the heatmap</figcaption></figure><figure><img class="phone" loading="lazy" decoding="async" alt="Report 4" src="img/app-report-4-device.jpg" /><figcaption>What moved the scores (SHAP)</figcaption></figure><figure><img class="phone" loading="lazy" decoding="async" alt="Report 5" src="img/app-report-5-device.jpg" /><figcaption>Accuracy figures</figcaption></figure></div>
+<p>How to read the report:
+- <strong>Result.</strong> <em>Probability: Not produced</em>, because Model 5 gives no percentage for now (section 8.1). <em>Grade group 2</em> comes from the slide model.
+- <strong>Each model's result.</strong> The U-Net outlined a prostate of about 9 mL, with a highest lesion probability of 0.31. The ResNet-50 scored 90%, the clinical ANN 85%. The slide model gave grade group 2, with a 71% chance of grade group 2 or higher, which is above its 0.13 cut-off. The combined score was 0.60 with MRI, given as a score, not a risk.
+- <strong>Why.</strong> The heatmap shows where on the MRI slice the ResNet-50 looked. The SHAP lists show how much each value moved a score: here PI-RADS moved the ANN's score most (+0.48).
+- <strong>Accuracy figures</strong> are those of the versions that ran (section 8.2), with <em>"interpret with care"</em> where the hospitals differ.
+- The MRI exam and the slide are synthetic pictures, so these numbers mean nothing medically. They show that every part works together.</p>
+<p>The report screen shows each model's result and the accuracy figures with this code (<code>ai_screens.dart</code>):</p>
+<figure class="wide"><img class="shot" loading="lazy" decoding="async" alt="ai_screens.dart: the report" src="img/code-app-report-results.png" /></figure>
+<p><strong>The patient's side.</strong> Patients see their own values with <em>"Your clinician will explain what this means for you"</em>, their messages and the Learn articles. They never see the AI report (an owner decision).</p>
+<div class="phones"><figure><img class="phone" loading="lazy" decoding="async" alt="Patient home" src="img/app-home-device.jpg" /><figcaption>Patient home</figcaption></figure><figure><img class="phone" loading="lazy" decoding="async" alt="My results" src="img/app-my-results-device.jpg" /><figcaption>My results</figcaption></figure><figure><img class="phone" loading="lazy" decoding="async" alt="Messages" src="img/app-messages-device.jpg" /><figcaption>Messages</figcaption></figure></div>
 <h3 id="106-app-commands">10.6 App commands</h3>
 <p>Run these in <code>1-presentation-layer\mobile-app</code>:</p>
 <div class="scroll"><table>
@@ -1273,42 +1585,125 @@ powershell -ExecutionPolicy Bypass -File $gate all
 </code></pre></div></div>
 <p><code>quality-gate.ps1</code> runs the real script, <code>quality-gate.sh</code>, with the <code>bash</code> that comes with Git for Windows. In <strong>Git Bash</strong> you can run that directly: <code>bash 6-infrastructure/scripts/quality-gate.sh backend</code>. Do not type <code>bash …</code> in PowerShell: on this PC it starts Windows' WSL, not Git Bash.</p>
 <figure class="wide"><img class="shot" loading="lazy" decoding="async" alt="The backend gate" src="img/term-gate.png" /></figure>
-<p><strong>Where things stood on 1 October 2026:</strong></p>
+<p><strong>The rule the project has followed:</strong> no commit unless the gate for the changed part passes. If a test fails, fix the code or, if the behaviour really should change, change the test and say why in the commit.</p>
+<h3 id="121-how-many-tests-there-are">12.1 How many tests there are</h3>
+<figure class="wide"><img class="web" loading="lazy" decoding="async" alt="Tests in each part" src="img/chart-tests.png" /></figure>
 <div class="scroll"><table>
 <thead>
 <tr>
 <th>Part</th>
-<th>Tests</th>
+<th>Tests at the latest full run</th>
+<th>Date</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td>Backend unit tests</td>
-<td>323</td>
+<td>356</td>
+<td>3 December 2026 (the gate picture above)</td>
 </tr>
 <tr>
 <td>Backend end-to-end tests</td>
-<td>20</td>
+<td>21</td>
+<td>3 December 2026</td>
 </tr>
 <tr>
 <td>Backend database tests</td>
-<td>238 (all backend tests together: 94.7% of statements, 81.4% of branches)</td>
+<td>611 (95.4% of lines)</td>
+<td>1 December 2026</td>
+</tr>
+<tr>
+<td>Whole workflows on the live system</td>
+<td>14</td>
+<td>1 December 2026</td>
 </tr>
 <tr>
 <td>AI service</td>
-<td>96, and 1 skipped (it would call the real Claude); without the MedCPT models, 3 more are skipped</td>
+<td>147, and 1 skipped (it would call the real Claude)</td>
+<td>1 December 2026</td>
 </tr>
 <tr>
 <td>Phone app</td>
-<td>290 (line coverage 91.1%)</td>
+<td>310 (line coverage 91.7%), and 4 flows on the emulator</td>
+<td>1 December 2026</td>
 </tr>
 <tr>
 <td>Admin website</td>
 <td>81 (coverage 87.8%)</td>
+<td>1 October 2026 (unchanged since)</td>
+</tr>
+<tr>
+<td>The API with Postman's runner</td>
+<td>48 requests, 86 checks</td>
+<td>3 December 2026 (section 5.10)</td>
 </tr>
 </tbody>
 </table></div>
-<p><strong>The rule the project has followed:</strong> no commit unless the gate for the changed part passes. If a test fails, fix the code or, if the behaviour really should change, change the test and say why in the commit.</p>
+<h3 id="122-speed-and-load-tests">12.2 Speed and load tests</h3>
+<p><code>npm run perf</code> in <code>3-application-logic\backend</code> starts the real system on a fresh test database and runs 500 synthetic clinicians against it, each doing what the app does during a working day (open the app, pull changes, list and open patients, save a record). It also asks for AI analyses while they work, sends 100 phones' offline changes at the same moment, and signs 500 people in. It fails on any wrong answer or server error; the speed is measured and reported. Run it from PowerShell with Git's tools on the path (it needs openssl):</p>
+<div class="cmd"><button class="copy" type="button">Copy</button><div class="cmd plain"><pre><code>$env:PATH = &quot;C:\Program Files\Git\mingw64\bin;&quot; + $env:PATH
+cd 3-application-logic\backend
+npm run perf
+</code></pre></div></div>
+<p>On 2 December 2026, <strong>all 8 stages passed with 0 errors</strong> in about 22,000 requests. The same test from 28 September, when the databases ran in Docker, is drawn next to it:</p>
+<figure class="wide"><img class="web" loading="lazy" decoding="async" alt="The load test, September and December" src="img/chart-speed.png" /></figure>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Stage</th>
+<th>28 September</th>
+<th>2 December</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Main run: 500 users, about 99 requests a second</td>
+<td>P95 156 ms</td>
+<td><strong>P95 27 ms</strong></td>
+</tr>
+<tr>
+<td>Stress: 500 users acting every second</td>
+<td>133 requests a second, P95 5.1 s</td>
+<td><strong>256 requests a second</strong>, P95 2.0 s</td>
+</tr>
+<tr>
+<td>AI analyses, one a second (the pipeline, with the mock models)</td>
+<td>P95 545 ms</td>
+<td>P95 173 ms</td>
+</tr>
+<tr>
+<td>20 AI analyses at the same moment</td>
+<td>P95 1,027 ms</td>
+<td>P95 497 ms</td>
+</tr>
+<tr>
+<td>Sync: 100 phones × 20 changes at once</td>
+<td>18.3 s per phone</td>
+<td><strong>4.8 s</strong> per phone; all 2,000 saved once</td>
+</tr>
+<tr>
+<td>500 sign-ins, 25 at a time</td>
+<td>P95 2.4 s</td>
+<td>P95 3.1 s (Argon2id is slow on purpose)</td>
+</tr>
+</tbody>
+</table></div>
+<p>P95 means 95 out of 100 requests were at least this fast. The databases on the PC itself, without Docker's virtual network, are the main reason for the change. The proposal's targets (an AI result within 3 seconds, 500 users at once without slowing down, no offline change lost or saved twice) are met; the details are in <a href="https://github.com/deedeestephen/final-year-project/blob/main/docs/performance.md" target="_blank" rel="noopener">performance.md</a>.</p>
+<h3 id="123-1000-people-signing-in-at-the-same-moment">12.3 1,000 people signing in at the same moment</h3>
+<p><code>test/performance/login-burst.perf-spec.ts</code> sends <strong>1,000 sign-ins in the same instant</strong>, with no batching, while a clinician asks for two analyses with the trained models (clinical values only, and an MRI exam with a slide). Each person then opens the app. It is skipped unless you ask for it:</p>
+<div class="cmd"><button class="copy" type="button">Copy</button><div class="cmd plain"><pre><code>cd 3-application-logic\backend
+$env:PERF_BURST = '1'; npx jest --config ./test/jest-perf.json login-burst
+</code></pre></div></div>
+<figure class="wide"><img class="web" loading="lazy" decoding="async" alt="1,000 sign-ins at once" src="img/chart-rush.png" /></figure>
+<ul>
+<li><strong>The first run</strong> found that nobody's sign-in finished until almost all had: half the people waited 110 seconds, and every signed-in request waited behind the password checks (2.6 s for the first request). The reason is in section 5.5: the password checks filled Node's 4 worker threads.</li>
+<li><strong>After the fix</strong> (<code>ConcurrencyGate</code>), half the people were signed in after 68 s, and a signed-in person's first request took 14 ms (P50) instead of 2.6 s. Everyone was signed in after 137 s instead of 113 s, because the password checks now have one thread fewer. All 1,000 sign-ins worked in both runs, and the readiness check never failed after the fix.</li>
+<li><strong>What it means:</strong> 1,000 people pressing <em>Sign in</em> in the same second is far beyond normal use. The app signs in rarely, and it renews its 15-minute token without checking the password again. On a server, more backend copies or more worker threads (<code>UV_THREADPOOL_SIZE</code>) raise the limit.</li>
+</ul>
+<p>The test sends the whole crowd at once and follows the analyses while it is running:</p>
+<figure class="wide"><img class="shot" loading="lazy" decoding="async" alt="login-burst.perf-spec.ts" src="img/code-perf-rush.png" /></figure>
+<h3 id="124-attack-tests">12.4 Attack tests</h3>
+<p>61 attacks against a second copy of the backend found one fault (a 500 for very deeply nested JSON), which was fixed; afterwards all 61 were refused or harmless. Section 5.5 lists them, and the security folder of the API collection (section 5.10) repeats the most important ones in every run.</p>
 <h2 id="13-git-and-github">13. Git and GitHub</h2>
 <ul>
 <li>The code is in a <strong>private</strong> GitHub repository, <code>deedeestephen/final-year-project</code>, branch <code>main</code>.</li>
@@ -1435,7 +1830,7 @@ git pull origin main             # get changes from GitHub
 <h2 id="15-before-real-patients">15. Before real patients</h2>
 <p>The prototype runs on synthetic data. These are still needed before any real use, and none of them is a programming task alone:</p>
 <ul>
-<li><strong>Trained and evaluated AI models.</strong> The mocks stay labelled until then.</li>
+<li><strong>The AI models tested on Zambian patients and scanners.</strong> The five trained models were evaluated only on public Dutch data (PI-CAI, PANDA; section 8.2). Model 5 also needs to be re-saved with the owner's version 2 notebook, so that its score is a calibrated percentage again.</li>
 <li><strong>A clinician's sign-off</strong> of the knowledge base, and <strong>human-verified Bemba and Nyanja</strong> translations.</li>
 <li><strong>A data-protection review</strong> under Zambia's Data Protection Act (2021) and ethics approval, covering the speech service and, if used, Claude and Firebase push.</li>
 <li><strong>MongoDB access control switched on</strong>, and a proper server with HTTPS, backups and monitoring. The list is in <a href="https://github.com/deedeestephen/final-year-project/blob/main/docs/security-review.md" target="_blank" rel="noopener">security-review.md</a>, items R-1 to R-8.</li>
@@ -1490,12 +1885,24 @@ git pull origin main             # get changes from GitHub
 <td><a href="https://github.com/deedeestephen/final-year-project/blob/main/docs/decisions/ADR-014-push-notifications-fcm.md" target="_blank" rel="noopener">ADR-014</a>, and section 18 above</td>
 </tr>
 <tr>
-<td>Swapping the mock AI models for real ones</td>
-<td><a href="https://github.com/deedeestephen/final-year-project/blob/main/docs/ai-model-integration-guide.md" target="_blank" rel="noopener">ai-model-integration-guide.md</a></td>
+<td>How the AI models were plugged in, and how to add another</td>
+<td><a href="https://github.com/deedeestephen/final-year-project/blob/main/docs/ai-model-integration-guide.md" target="_blank" rel="noopener">ai-model-integration-guide.md</a>, <a href="https://github.com/deedeestephen/final-year-project/blob/main/docs/decisions/ADR-015-owner-trained-research-models.md" target="_blank" rel="noopener">ADR-015</a></td>
+</tr>
+<tr>
+<td>How each trained model was tested</td>
+<td><a href="https://github.com/deedeestephen/final-year-project/blob/main/docs/ai-model-test-report.md" target="_blank" rel="noopener">ai-model-test-report.md</a></td>
 </tr>
 <tr>
 <td>Speed and load</td>
 <td><a href="https://github.com/deedeestephen/final-year-project/blob/main/docs/performance.md" target="_blank" rel="noopener">performance.md</a>, <a href="https://github.com/deedeestephen/final-year-project/blob/main/docs/scalability.md" target="_blank" rel="noopener">scalability.md</a></td>
+</tr>
+<tr>
+<td>Testing the API in Postman or Insomnia</td>
+<td><a href="https://github.com/deedeestephen/final-year-project/blob/main/docs/../2-api-gateway/collections/README.md" target="_blank" rel="noopener">2-api-gateway/collections/README.md</a>, and every request with an example in <a href="https://github.com/deedeestephen/final-year-project/blob/main/docs/../2-api-gateway/api-endpoints.txt" target="_blank" rel="noopener">api-endpoints.txt</a></td>
+</tr>
+<tr>
+<td>The user survey</td>
+<td><a href="https://github.com/deedeestephen/final-year-project/blob/main/docs/survey/README.md" target="_blank" rel="noopener">survey/README.md</a></td>
 </tr>
 </tbody>
 </table></div>
@@ -1517,6 +1924,9 @@ powershell -ExecutionPolicy Bypass -File $report all
 <li>The quality gate's <code>docs</code> target runs <code>check</code>. It warns when a code picture shows code that has changed since the picture was taken.</li>
 <li>Every step, what it needs, and what to do when one stops: <a href="https://github.com/deedeestephen/final-year-project/blob/main/docs/report/tools/README.md" target="_blank" rel="noopener">report/tools/README.md</a>.</li>
 <li>The same tool draws the <strong>diagrams for the final-year report</strong> (use cases, data flow, activity, sequence, state, class, database, API, architecture, timelines) from text files in <code>docs/report/diagrams</code>: <code>report.ps1 diagrams figures</code>. They are listed, with captions, in <a href="https://github.com/deedeestephen/final-year-project/blob/main/docs/report-figures.md" target="_blank" rel="noopener">report-figures.md</a>.</li>
+<li><code>report.ps1 charts</code> draws the <strong>charts</strong> from the stored results: the load tests (<code>var/perf</code>, summarised in <code>docs/report/data/measurements.json</code>), the models' evaluations, the API run and the test counts in <code>contents.py</code>. Each chart is also saved as an SVG in <code>docs/report/charts</code>, for Word or Figma.</li>
+<li><code>report.ps1 api</code> runs the <strong>Postman collection</strong> with Newman against the running system and photographs the result (section 5.10). The <code>terminals</code> step also photographs the <strong>databases</strong> and the <strong>pipeline</strong> run (sections 5.9 and 6.7). Both make throwaway synthetic accounts and a synthetic patient in the development database each time they run.</li>
+<li>The <strong>phone screenshots</strong> of the clinician's work and the AI report (section 10.5) were taken on the emulator with <code>report.ps1 phone NAME</code>, one screen at a time, after the synthetic patient was set up through the API.</li>
 </ul>
 <p>The same manual is in the project as <code>docs/operations-manual.md</code>, and as a PDF in <code>docs/report/</code>.</p>
 <h2 id="18-push-notifications-switching-them-on">18. Push notifications (switching them on)</h2>
@@ -1578,6 +1988,59 @@ powershell -ExecutionPolicy Bypass -File $report all
 <p><strong>To check it,</strong> follow <em>Push notifications</em> in <a href="https://github.com/deedeestephen/final-year-project/blob/main/docs/how-to-test.md" target="_blank" rel="noopener">how-to-test.md</a>. In short: sign in on the phone as a patient whose account is linked, leave the app, then add a screening record for that patient as a clinician. <em>New screening record</em> appears on the phone within a few seconds.</p>
 <p><strong>To switch it off,</strong> empty <code>FCM_SERVICE_ACCOUNT_FILE</code> and restart the backend.</p>
 <p><strong>If the backend stops at start-up</strong> with a message that begins <em>FCM_SERVICE_ACCOUNT_FILE</em>, the path is wrong or the file is not the service-account key from step 5. The message says which; it never shows the key.</p>
+<h2 id="19-demo-data-and-the-survey">19. Demo data and the survey</h2>
+<h3 id="191-demo-data">19.1 Demo data</h3>
+<p><code>D:\Final Year Project\demo-data</code> holds synthetic files to try every part of the system. It is outside the repository on purpose, so that no medical-looking file is ever committed.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Folder or file</th>
+<th>What it is</th>
+<th>Use it for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>mri-exam\t2w.mha</code>, <code>adc.mha</code>, <code>hbv.mha</code></td>
+<td>a synthetic MRI exam (a computer-made "phantom", not a person)</td>
+<td><em>Images and slides › Add a file</em>, type MRI, each with its sequence; then an analysis runs the U-Net and the ResNet-50</td>
+</tr>
+<tr>
+<td><code>slides\synthetic-he-slide-1.tiff</code>, <code>-2.tiff</code></td>
+<td>synthetic H&amp;E slides</td>
+<td>upload as a pathologist; the analysis then runs the slide model</td>
+</tr>
+<tr>
+<td><code>small-test-files\</code></td>
+<td>tiny DICOM and TIFF files, and a file that only pretends to be DICOM</td>
+<td>upload checks (the fake one is refused)</td>
+</tr>
+<tr>
+<td><code>synthetic-patients.csv</code></td>
+<td>8 made-up patients with their screening values, and what each should show</td>
+<td>entering patients by hand in the app</td>
+</tr>
+<tr>
+<td><code>tools\make_phantom.py</code>, <code>make_he_slide.py</code></td>
+<td>the scripts that made the files</td>
+<td>making more</td>
+</tr>
+<tr>
+<td><code>README.md</code></td>
+<td>the demo accounts, and links to the public datasets</td>
+<td></td>
+</tr>
+</tbody>
+</table></div>
+<p>The AI results from these files have no medical meaning: they only show that the pieces work together. For checks on real (public, anonymised) data, the README links to the PI-CAI MRI exams and labels, the PANDA biopsy slides and the Medical Segmentation Decathlon. Keep such data outside the repository too.</p>
+<h3 id="192-the-user-survey">19.2 The user survey</h3>
+<p><a href="https://github.com/deedeestephen/final-year-project/blob/main/docs/survey/README.md" target="_blank" rel="noopener">docs/survey</a> has a Google Form survey that asks health workers and community members whether the app would be useful, as evidence of user research for the report.</p>
+<ul>
+<li><code>create-survey-form.gs</code> is a Google Apps Script. Pasted into a new script at script.google.com and run as <code>createSurvey</code>, it builds the form in your own Google account: 6 pages and 32 questions (19 agreement statements on a 5-point scale), consent first, with separate pages for health workers and community members. The statements follow the Technology Acceptance Model (usefulness, ease of use, intention to use) and the Health Belief Model.</li>
+<li>After the answers are in, <code>summariseResponses</code> adds a <em>Summary</em> sheet: averages, percentages, health workers against community members, and Cronbach's alpha for each scale.</li>
+<li><a href="https://github.com/deedeestephen/final-year-project/blob/main/docs/survey/questionnaire.md" target="_blank" rel="noopener">questionnaire.md</a> is the same questions on paper, made from the script.</li>
+<li><strong>Before sending it:</strong> ask your supervisor which ethics approval the survey needs, then fill in your name, your supervisor, your contact and the ethics reference at the top of the script. Collect no answers before the approval. For interviews, read each question aloud and enter the answers in the form yourself, choosing the interview option, so every interview is saved and dated. The full steps are in the <a href="https://github.com/deedeestephen/final-year-project/blob/main/docs/survey/README.md" target="_blank" rel="noopener">README</a>.</li>
+</ul>
   </main>
 </div>
 <footer>PCa mHealth, final-year research prototype. The code pictures show the project's real files with their line numbers. Made from docs/operations-manual.md by docs/report/tools/report.py.</footer>
