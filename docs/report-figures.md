@@ -5,7 +5,8 @@ The diagrams, screens and code pictures for the final-year report, in the order 
 - **To put a figure in Word:** Insert › Pictures › the `.png` file. The PNGs are drawn at high resolution, so they stay sharp when printed.
 - **To restyle a figure in Figma or Canva:** import the `.svg` file. It is a vector drawing, so every box and line can be moved and recoloured.
 - **They are made from the project itself.** The diagrams are text files (PlantUML) in `docs/report/diagrams`. The database diagrams, the API map and the actual timeline are generated from the database schema, the access matrix and the Git history, so they cannot drift from the code. After a change, run `powershell -ExecutionPolicy Bypass -File docs\report\tools\report.ps1 diagrams figures`; [report/tools/README.md](report/tools/README.md) explains it.
-- **Honesty notes for the captions:** the AI analysis uses labelled **mock** models (their numbers come from a hash of the job id, not from patient data), all data is **synthetic**, and the knowledge base still awaits a clinician's sign-off. Say so wherever a figure shows them.
+- **Honesty notes for the captions:** since 30 November 2026 the AI analysis runs the owner's **five trained models**, evaluated only on public Dutch data (PI-CAI, PANDA), never on Zambian patients; every input in the screenshots (patients, MRI exam, slides) is **synthetic**, so the results in them mean nothing medically. With `AI_MODELS=mock` the modules are labelled mocks. The knowledge base still awaits a clinician's sign-off. Say so wherever a figure shows them.
+- **The charts** (section 4.5) are drawn from the stored results only (load tests, model evaluations, the API run); each is also an SVG in `docs/report/charts`.
 - The numbers below are suggestions; renumber them to fit your report.
 
 A PDF of these figures is in [report/PCa-mHealth-report-figures.pdf](report/PCa-mHealth-report-figures.pdf).
@@ -349,6 +350,34 @@ The dashboard, the accounts list and the delete dialog. Synthetic API answers we
 
 ![Delete this account?](report/img/admin-delete.png)
 
+#### Figure 3.40: Component diagram: the five trained models in the AI service
+
+What each model reads, what it gives, and how the fusion joins them (ADR-015).
+
+![Figure 3.40: The five trained models](report/figures/component-ai-models.png)
+
+Files: [PNG](report/figures/component-ai-models.png) · [SVG](report/figures/component-ai-models.svg) · source [component-ai-models.puml](report/diagrams/component-ai-models.puml)
+
+#### Figure 3.41: Interface design: the clinician's screens (emulator)
+
+Screenshots of the real app on the Galaxy S9+ emulator, with a throwaway synthetic clinician and a synthetic patient: the patient's record, a screening record with symptoms, the screening form's symptoms, consent, the uploaded MRI exam and slide, and adding an MRI volume with its sequence.
+
+| | | |
+|---|---|---|
+| ![One patient](report/img/app-patient-detail-device.jpg) | ![Screening record](report/img/app-screening-record-device.jpg) | ![Symptoms](report/img/app-form-symptoms-device.jpg) |
+| ![Consent](report/img/app-consent-device.jpg) | ![Images and slides](report/img/app-images-slides-device.jpg) | ![Add a file](report/img/app-upload-mri-device.jpg) |
+
+#### Figure 3.42: Interface design: the AI report (emulator)
+
+The report of one analysis by all five trained models, from synthetic inputs: the result and the models used, each model's result, the combined score with the Grad-CAM heatmap, the SHAP contributions, and the accuracy figures.
+
+| | | |
+|---|---|---|
+| ![Report 1](report/img/app-report-1-device.jpg) | ![Report 2](report/img/app-report-2-device.jpg) | ![Report 3](report/img/app-report-3-device.jpg) |
+| ![Report 4](report/img/app-report-4-device.jpg) | ![Report 5](report/img/app-report-5-device.jpg) | ![My results](report/img/app-my-results-device.jpg) |
+
+The last picture is the patient's own view: their values only, with *"Your clinician will explain what this means for you"*.
+
 ---
 
 ## Chapter 4: System implementation and testing
@@ -417,7 +446,7 @@ The code that meets each objective of the proposal. Every picture shows the real
 
 ![Figure 4.11](report/img/code-backend-push-outbox.png)
 
-**Objective 2: the multi-modal AI inference engine** (the pipeline is built; the trained models are not, so the modules are labelled mocks)
+**Objective 2: the multi-modal AI inference engine** (the owner's five trained models run behind it; more in section 4.5)
 
 #### Figure 4.12: Requesting an analysis: consent first
 
@@ -475,6 +504,112 @@ The code that meets each objective of the proposal. Every picture shows the real
 
 ![Figure 4.24](report/img/code-db-audit-chain.png)
 
-Figures 4.6 (encryption), 4.10 (de-identification) and 4.14 (fairness) also belong to this objective. **Objective 4** (data collection and model training) has no code yet: no training data or trained model exists in the prototype.
+Figures 4.6 (encryption), 4.10 (de-identification) and 4.14 (fairness) also belong to this objective. **Objective 4** (data collection and model training) was done in the owner's Kaggle notebooks on public data (PI-CAI, PANDA); the repository holds the installer with pinned checksums, the stored evaluations and the figures in section 4.5.
+
+### 4.5 Evidence added in December 2026: the trained models, the databases, the API and load tests
+
+**The trained models**
+
+#### Figure 4.25: How accurate the five trained models are (chart)
+
+AUC with its 95% range, from out-of-fold cross-validation on PI-CAI (1,500 MRI exams) and PANDA (10,614 biopsy slides). The numbers are in §8.2 of the operations manual.
+
+![Figure 4.25](report/img/chart-model-auc.png)
+
+#### Figure 4.26: The same models, hospital by hospital (chart)
+
+![Figure 4.26](report/img/chart-model-hospitals.png)
+
+#### Figure 4.27: The fusion step: a combined score, and no percentage while the saved model is squeezed
+
+![Figure 4.27](report/img/code-ai-fusion-score.png)
+
+#### Figure 4.28: Model 4: preparing a biopsy slide and grading it
+
+![Figure 4.28](report/img/code-ai-slide-grade.png)
+
+#### Figure 4.29: Slides are de-identified before the AI sees them
+
+![Figure 4.29](report/img/code-backend-slide-deidentify.png)
+
+#### Figure 4.30: The backend's job runner: AI service, MongoDB, PostgreSQL and the audit log in one step
+
+![Figure 4.30](report/img/code-backend-ai-run.png)
+
+#### Figure 4.31: The report shows the accuracy of the version that ran (with or without MRI)
+
+![Figure 4.31](report/img/code-backend-accuracy-without-mri.png)
+
+**The backend pipeline and the databases**
+
+#### Figure 4.32: One AI analysis through the backend, step by step (real run)
+
+![Figure 4.32](report/img/term-pipeline.png)
+
+#### Figure 4.33: PostgreSQL: the main tables and their row counts
+
+![Figure 4.33](report/img/term-db-counts.png)
+
+#### Figure 4.34: PostgreSQL: the AI model registry and the newest analyses
+
+![Figure 4.34](report/img/term-db-ai.png)
+
+#### Figure 4.35: PostgreSQL: the audit log's hash chain, row by row
+
+![Figure 4.35](report/img/term-db-audit.png)
+
+#### Figure 4.36: MongoDB: the collections, their validators and the newest AI report
+
+![Figure 4.36](report/img/term-db-mongo.png)
+
+**Testing the API (Postman and Insomnia)**
+
+#### Figure 4.37: The Postman collection run by Newman: summary
+
+48 requests and 86 checks, all passed (3 December 2026).
+
+![Figure 4.37](report/img/api-run-summary.png)
+
+#### Figure 4.38: Every request, its answer and its checks
+
+![Figure 4.38](report/img/api-run-requests.png)
+
+#### Figure 4.39: How long each request took (chart)
+
+![Figure 4.39](report/img/chart-api.png)
+
+#### Figure 4.40: The AI result as the API returns it
+
+![Figure 4.40](report/img/api-ai-result.png)
+
+#### Figure 4.41: The collection's security checks (SQL injection, roles, deep JSON)
+
+![Figure 4.41](report/img/code-api-collection.png)
+
+**Speed, load and attack tests**
+
+#### Figure 4.42: The load test, September and December (chart)
+
+![Figure 4.42](report/img/chart-speed.png)
+
+#### Figure 4.43: 1,000 sign-ins at the same moment, before and after the fix (chart)
+
+![Figure 4.43](report/img/chart-rush.png)
+
+#### Figure 4.44: The rush test
+
+![Figure 4.44](report/img/code-perf-rush.png)
+
+#### Figure 4.45: The fix: password checks may use only 3 of the 4 worker threads
+
+![Figure 4.45](report/img/code-backend-password-gate.png)
+
+#### Figure 4.46: The fix from the attack tests: JSON nested too deeply is refused
+
+![Figure 4.46](report/img/code-backend-deep-json.png)
+
+#### Figure 4.47: Automated tests in each part (chart)
+
+![Figure 4.47](report/img/chart-tests.png)
 
 **More code pictures** in [report/img](report/img), for example the small-talk replies (`code-chat-small-talk.png`), the knowledge base (`code-ai-knowledge-base.png`), the assistant's face drawn in code (`code-app-bot-painter.png`), the user model (`code-backend-prisma-user.png`) and the admin delete dialog (`code-admin-delete-dialog.png`).

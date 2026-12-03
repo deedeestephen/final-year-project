@@ -1654,3 +1654,23 @@ The owner asked for the APIs to be tested in Postman and Insomnia, with screensh
 - **Not done:**
   - Computer use was not available in this session, so the Postman and Insomnia windows themselves were not driven or captured.
   - The Insomnia file was checked for script syntax only, not run: the auto-mode classifier refused downloading Kong's Inso runner.
+
+## 2026-12-03: the operations manual and the report figures redone
+
+The owner asked for the documentation to be redone with everything new on the phone app and the AI report, with screenshots of everything important (the API, the code, the databases and the backend pipeline) and charts.
+
+- **Operations manual** (`docs/operations-manual.md`, PDF and web page rebuilt):
+  - §8 rewritten around the five trained models: what each reads and gives, the fusion's honest score, slide preparation and de-identification, the accuracy figures (with tables), and what they do not say.
+  - §10.5: 18 new screenshots of the real app on the emulator: the clinician's work (screening form with symptoms, consent, MRI volumes with their sequence, the slide) and the whole AI report of one analysis by all five models (job 131 s), plus the patient's side. The synthetic patient was set up through the API with the demo-data MRI exam and slide.
+  - New §5.9 (one analysis through the backend pipeline), §5.10 (Postman and Insomnia), §6.7 (the databases from the command line), §12.1 to §12.4 (tests, load, the 1,000-user rush, attacks) and §19 (demo data and the survey). §5.5 has the two December fixes; §15 and §16 are brought up to date.
+- **The tool** (`docs/report/tools`):
+  - new step `charts` (`charts.py`): 6 charts drawn as SVG from the stored results only, saved in `docs/report/charts` and photographed. The load-test figures are copied from `var/perf` into `docs/report/data/measurements.json`, so they can be drawn again without those files.
+  - new step `api`: runs the Postman collection with Newman 6.2.3 against the running system, with three throwaway accounts, and photographs the summary, every request and the AI result. Passwords and tokens are removed from everything it saves. Run today: 48 of 48 requests, 86 of 86 checks, 8.0 s.
+  - 5 new terminal pictures: PostgreSQL row counts, the AI model registry and the newest jobs, the audit hash chain (`sql/*.sql`), MongoDB (`db-peek.mjs`), and one analysis through the backend (`pipeline-run.mjs`). 11 new code pictures.
+  - The web page shows diagrams from `docs/report/figures` and keeps the "new in this edition" table.
+- **Diagrams:** new `component-ai-models.puml`; five diagrams still described the AI as mock models (activity and sequence of an analysis, the architecture, DFD level 1, the system use cases) and now describe the trained models.
+- **Figures list** (`docs/report-figures.md`): Figures 3.40 to 3.42 (the models, the clinician's screens, the report) and section 4.5 (Figures 4.25 to 4.47: accuracy, code, pipeline, databases, API, load and attack tests). The honesty note and Objectives 2 and 4 no longer say the models are mocks or untrained.
+
+**Checks:** backend gate passed while it was photographed (356 unit, 21 end-to-end tests); Newman 86 of 86; every picture loaded in the PDFs; `report.ps1 check` clean.
+
+**Noticed, not fixed:** the report's accuracy line says "on 10614 exams" for the slide model, which was tested on biopsy slides, and prints counts without a thousands separator (`ai_screens.dart`, `'on ${e.cases} exams'`). The screenshots show it as it is.

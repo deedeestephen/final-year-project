@@ -23,7 +23,7 @@ rectangle "PCa mHealth platform" {
   usecase "UC-02 Capture clinical data\n(also offline)" as UC02
   usecase "UC-03 Upload and validate\nscans (MRI, TRUS, CT)" as UC03
   usecase "UC-04 Submit and review\nhistopathology slides" as UC04 <<partial>>
-  usecase "UC-05 Run AI multi-modal\nanalysis (mock models)" as UC05
+  usecase "UC-05 Run AI multi-modal\nanalysis (trained models)" as UC05
   usecase "UC-06 Read the AI report" as UC06 <<partial>>
   usecase "UC-07 Chat with the assistant" as UC07
   usecase "UC-08 Export to the\nnational EHR (FHIR R4)" as UC08

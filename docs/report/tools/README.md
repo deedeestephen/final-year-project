@@ -38,6 +38,8 @@ powershell -ExecutionPolicy Bypass -File docs\report\tools\report.ps1 <step> <st
 | You want a new code picture | add it to `contents.py`, put `report/img/code-<name>.png` into the manual the way the other pictures are put in, then `code images pdf html` |
 | The look of the app | `app images pdf html` |
 | The look of the admin website | `admin images pdf html` |
+| New load-test results, model evaluations or test counts | `charts images pdf html figures` |
+| The API, or the Postman collection | `api charts images pdf html` |
 | A diagram (`.puml`), the database schema, a route or a permission | `diagrams figures` |
 | Only the text of the figures list | `figures` |
 | Everything, for example before handing in | start the system (`dev-up.ps1`), run `all` (about 10 minutes), then retake the two emulator pictures (below) and run `images pdf html figures` |
@@ -46,7 +48,9 @@ powershell -ExecutionPolicy Bypass -File docs\report\tools\report.ps1 <step> <st
 
 | Step | What it does | What it needs |
 |---|---|---|
-| `terminals` | runs the commands of the five terminal pictures (health checks, `psql`, `prisma migrate status`, `docker compose ps`, the backend quality gate) and photographs their real output | the system running (`dev-up.ps1`); takes a few minutes because of the gate |
+| `terminals` | runs the commands of the terminal pictures (health checks, `psql`, `prisma migrate status`, `docker compose ps`, the backend quality gate, the databases' contents from `sql/*.sql` and `db-peek.mjs`, and one AI analysis through the backend with `pipeline-run.mjs`) and photographs their real output | the system running (`dev-up.ps1`); takes a few minutes because of the gate. The pipeline run makes a throwaway synthetic clinician and patient |
+| `api` | makes three throwaway synthetic accounts (`npm run e2e:user`), runs the Postman collection in `2-api-gateway/collections` with Newman (pinned in `contents.py`, fetched by `npx`), writes its figures to `docs/report/data/api-run.json` and photographs the summary, every request and the AI result. Passwords and tokens are removed from everything it saves | the system running; the internet once, for `npx` |
+| `charts` | draws the charts from `var/perf` (the load tests named in `contents.py`, copied into `docs/report/data/measurements.json`), the models' stored evaluations, `api-run.json` and the test counts in `contents.py`; saves each as SVG in `docs/report/charts` and photographs it | — |
 | `code` | cuts the code excerpts listed in `contents.py` from the files, colours them and photographs them | Chrome |
 | `admin` | photographs the backend's API explorer, then the admin website's dashboard, Users list and delete dialog | the backend on `localhost:3000` and the admin website on `localhost:5173` |
 | `app` | draws eight phone screens with the app's own code | Flutter, the AI service's `.venv`, the built backend (`npx nest build`) |
@@ -57,7 +61,7 @@ powershell -ExecutionPolicy Bypass -File docs\report\tools\report.ps1 <step> <st
 | `html` | makes the manual's web page | — |
 | `figures` | makes the figures PDF from `docs/report-figures.md`; wide diagrams get landscape pages | Chrome |
 | `uat` | makes the printable user acceptance testing kit, `docs/uat/PCa-mHealth-UAT-kit.pdf`, from the documents in `docs/uat` | Chrome |
-| `all` | `terminals code admin app diagrams images pdf html figures uat`, in that order | all of the above |
+| `all` | `terminals code admin app api charts diagrams images pdf html figures uat`, in that order | all of the above |
 | `check` | says which code pictures and diagrams are out of date, and whether the PDFs and the web page are older than their text | only Python |
 
 Each step stops with a plain message when something it needs is missing (see the last section).
@@ -93,7 +97,10 @@ It compares each code picture with the code (the same lines, and the same text i
 | Terminal (`term-…`) | the real output of the commands, on this PC, when the step ran. The tool refuses to use output that contains a value from `.env` |
 | Admin website (`admin-…`) | the real website. The browser answers its calls to the API with synthetic data from `shoot-admin.mjs`, so no real account appears; the dashboard's numbers are made up for the picture |
 | Phone screens drawn by the app (`app-…`) | the app's real code and fonts with synthetic data. The chat answer is the AI service's real answer to the question in `contents.py`, and the casual replies are the backend's real small-talk replies. In the voice picture, a stand-in plays the part of the phone's speech service |
-| Emulator (`app-…-device`) | screenshots of the real app on the emulator |
+| Emulator (`app-…-device`) | screenshots of the real app on the emulator, signed in with throwaway synthetic accounts; the patient's MRI exam and slide are the synthetic files in `D:\Final Year Project\demo-data` |
+| Databases and pipeline (`term-db-…`, `term-pipeline`) | the real development databases (counts, model versions and hashes only, never names or results) and a real run through the backend with synthetic data |
+| API run (`api-…`, `chart-api`) | a real Newman run of the Postman collection against the system on this PC |
+| Charts (`chart-…`) | the stored results only: `var/perf` (via `docs/report/data/measurements.json`), `4-ai-intelligence-layer/model-registry/evaluations`, `docs/report/data/api-run.json`, and `TEST_COUNTS` in `contents.py` |
 | API explorer (`web-api-explorer`) | the running backend's own description of its API (no data) |
 | Diagrams (`docs/report/figures`) | drawn by hand in `docs/report/diagrams` from the code (each one names the files it shows), or generated: the database diagrams from `schema.prisma`, the API map from `docs/access-matrix.md` and the AI contract, the actual timeline from `git log` |
 
@@ -111,6 +118,8 @@ To restyle a diagram in **Figma** or **Canva**, import its `.svg` from `docs/rep
 | `report.py` | the steps |
 | `contents.py` | **what the pictures show**: the code excerpts, the terminal commands, the phone screens, the database diagram parts, the API groups, the pinned PlantUML and Graphviz. Edit this one |
 | `diagrams.py` | writes the generated diagram sources (database, API, timeline) |
+| `charts.py` | draws the charts (step `charts`) as SVG from the measured data |
+| `pipeline-run.mjs`, `db-peek.mjs`, `sql/` | the pipeline run and the database reads behind the `term-pipeline` and `term-db-…` pictures; read-only, except that the pipeline run adds a synthetic patient |
 | `templates/` | the look: the code windows, the PDFs (`print.css`, `print-cover.html`, `figures-cover.html`) and the web page (`web.css`, `web-page.html`) |
 | `chrome.mjs` | starts Chrome without a window and drives it |
 | `shoot-pages.mjs`, `shoot-admin.mjs`, `print-pdf.mjs` | the photographs and the PDFs |

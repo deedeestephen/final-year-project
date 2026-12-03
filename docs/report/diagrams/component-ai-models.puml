@@ -1,0 +1,42 @@
+@startuml component-ai-models
+!include style.iuml
+title The five trained models in the AI service and what each needs (component diagram, ADR-015)
+skinparam nodesep 26
+skinparam ranksep 40
+left to right direction
+
+rectangle "From the backend (POST /v1/infer, multipart)" as input {
+  artifact "Clinical values\nage, PSA, prostate volume,\nPI-RADS (optional)" as clinical
+  artifact "MRI exam: three volume files\nT2W, ADC, high b-value DWI\n(.mha or .nii)" as mri
+  artifact "H&E slides, de-identified\nby the backend (at most 2)" as slides
+}
+
+package "AI service (FastAPI), app/research" {
+  component "Model router\n(runs each module that\nhas its inputs; says why\nthe others did not run)" as router
+  component "Model 1: U-Net\nprostate and lesion outline\n5 fold models (lesion)" as unet
+  component "Model 2: ResNet-50\nMRI slice classifier\n5 fold models; Grad-CAM heatmap" as resnet
+  component "Model 3: ANN\nclinical values, with and\nwithout PI-RADS; SHAP" as ann
+  component "Model 4: Patch-CNN + MIL\nISUP grade group from 16 tiles\n5 fold models (EfficientNet-B0)" as mil
+  component "Model 5: XGBoost fusion\njoins the results above; SHAP\n(cut-off off until re-saved)" as fusion
+}
+
+artifact "Report (contract v0.7)\nmodule results and notes,\nmodules not used with reasons,\nexplanations, model versions,\nprovenance RESEARCH_MODEL" as report
+
+clinical --> router
+mri --> router
+slides --> router
+router --> unet : MRI exam
+router --> resnet : MRI exam
+router --> ann : clinical values
+router --> mil : slides
+unet --> fusion : lesion probability\nand volume
+resnet --> fusion : image score
+ann --> fusion : clinical scores
+fusion --> report
+mil --> report : grade group,\nchance of ISUP >= 2
+note bottom of fusion
+  Without MRI, the fusion uses the clinical
+  values and the ANN without PI-RADS
+  (accuracy AUC 0.74 instead of 0.87).
+end note
+@enduml

@@ -15,7 +15,7 @@ rectangle "1.0\nAuthenticate\nusers" <<process>> as p1
 rectangle "6.0\nEducate and\nanswer questions" <<process>> as p6
 rectangle "3.0\nRegister patients,\nrecord screenings\nand consent" <<process>> as p3
 rectangle "4.0\nManage scans\nand slides" <<process>> as p4
-rectangle "5.0\nRun AI analysis\n(labelled mock\nmodels)" <<process>> as p5
+rectangle "5.0\nRun AI analysis\n(five trained\nmodels)" <<process>> as p5
 rectangle "2.0\nAdminister\naccounts and roles" <<process>> as p2
 rectangle "7.0\nExport to\nSmartCare Pro" <<process>> as p7
 rectangle "8.0\nAudit and\nmonitor" <<process>> as p8
