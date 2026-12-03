@@ -76,6 +76,23 @@ CODE = [
     Code("fhir-safe-harbor", B + "src/services/fhir/deidentify.ts", r"^export const SAFE_HARBOR", 30, "typescript"),
     Code("backend-push-outbox", B + "src/services/notifications/push/push-outbox.service.ts",
          r"^  private async run\(", 62, "typescript"),
+    # Added on 3 December 2026: the request pipeline, the trained models, the report,
+    # and what the attack, load and API tests changed.
+    Code("backend-configure-app", B + "src/gateway/configure-app.ts", r"^export function configureApp", 64, "typescript"),
+    Code("backend-deep-json", B + "src/gateway/http/http-middleware.ts", r"^/\*\* Far deeper than any request", 40,
+         "typescript"),
+    Code("backend-password-gate", B + "src/services/auth/password.ts", r"^/\*\* Runs at most", 52, "typescript"),
+    Code("backend-ai-run", B + "src/services/ai/ai.service.ts", r"^  async run\(jobId", 59, "typescript"),
+    Code("backend-accuracy-without-mri", B + "src/services/ai/ai.service.ts",
+         r"^  private async evaluationSummaries\(", 32, "typescript"),
+    Code("backend-slide-deidentify", B + "src/services/imaging/deidentify-slides.ts",
+         r"^/\*\* De-identifies the slide file", 45, "typescript"),
+    Code("ai-fusion-score", A + "research/providers.py", r"^        with_mri = not any", 35, "python"),
+    Code("ai-slide-grade", A + "research/histopathology.py", r"^def prepare_slide\(", 33, "python"),
+    Code("app-report-results", M + "features/clinical_server/presentation/ai_screens.dart",
+         r"key: const Key\('ai\.report\.moduleResults'\)", 75, "dart"),
+    Code("api-collection", "2-api-gateway/collections/build.mjs", r"^  \['8\. Security checks'", 20, "javascript"),
+    Code("perf-rush", B + "test/performance/login-burst.perf-spec.ts", r"^  it\('signs everyone in", 60, "typescript"),
 ]
 
 
@@ -130,6 +147,26 @@ TERMINALS = [
              r"6-infrastructure\scripts\quality-gate.ps1", "backend"],
             keep=r"^(==>|\s+(PASS|FAIL|SKIP):|Tests:|QUALITY GATE)"),
     ]),
+    # The databases and the backend pipeline (3 December 2026). The SQL files are in
+    # docs/report/tools/sql; they read counts, model versions and hashes, never names or results.
+    Terminal("db-counts", "PostgreSQL: the main tables and how many rows they hold", [
+        Run(".", r'& "C:\Program Files\PostgreSQL\18\bin\psql.exe" -h localhost -U pca -d pca_mhealth -X -f docs\report\tools\sql\counts.sql',
+            ["psql", "-h", "localhost", "-U", "pca", "-d", "pca_mhealth", "-X", "-f", r"docs\report\tools\sql\counts.sql"]),
+    ]),
+    Terminal("db-ai", "PostgreSQL: the AI model registry and the newest analyses", [
+        Run(".", r'& "C:\Program Files\PostgreSQL\18\bin\psql.exe" -h localhost -U pca -d pca_mhealth -X -e -f docs\report\tools\sql\ai.sql',
+            ["psql", "-h", "localhost", "-U", "pca", "-d", "pca_mhealth", "-X", "-e", "-f", r"docs\report\tools\sql\ai.sql"]),
+    ]),
+    Terminal("db-audit", "PostgreSQL: the audit log, each row chained to the one before", [
+        Run(".", r'& "C:\Program Files\PostgreSQL\18\bin\psql.exe" -h localhost -U pca -d pca_mhealth -X -e -f docs\report\tools\sql\audit.sql',
+            ["psql", "-h", "localhost", "-U", "pca", "-d", "pca_mhealth", "-X", "-e", "-f", r"docs\report\tools\sql\audit.sql"]),
+    ]),
+    Terminal("db-mongo", "MongoDB: the collections, their rules, and the newest AI report", [
+        Run(".", r"node docs\report\tools\db-peek.mjs", ["node", r"docs\report\tools\db-peek.mjs"]),
+    ]),
+    Terminal("pipeline", "The backend pipeline: one AI analysis from sign-in to report", [
+        Run(".", r"node docs\report\tools\pipeline-run.mjs", ["node", r"docs\report\tools\pipeline-run.mjs"]),
+    ]),
 ]
 
 #: How each kind of picture is stored in docs/report/img, by name prefix:
@@ -140,7 +177,38 @@ IMAGE_KINDS = {
     "admin-": ("png", 128, 1280),
     "web-": ("png", 128, 1280),
     "app-": ("jpg", 86, 540),
+    "chart-": ("png", 160, 1380),
+    "api-": ("png", 64, None),
 }
+
+# --- Charts (step "charts") and the API run (step "api") ----------------------
+
+#: The load-test result files in var/perf that the speed charts are drawn from.
+#: When they are on this PC, the step copies their figures into
+#: docs/report/data/measurements.json; otherwise it draws from that file.
+PERF_FILES = {
+    "september": "phase17-2026-09-28T21-06-30-176Z.json",
+    "december": "phase17-2026-12-02T09-03-03-172Z.json",
+    "rush_before": "burst-2026-12-02T13-08-10-925Z.json",
+    "rush_after": "burst-2026-12-02T13-15-17-819Z.json",
+}
+
+#: The automated tests of each part at their latest full run (development log).
+#: Update these with the gate's numbers when they change.
+TEST_COUNTS = [
+    ("Backend unit tests", 356, "3 December 2026"),
+    ("Backend end-to-end tests", 21, "3 December 2026"),
+    ("Backend database tests", 611, "1 December 2026"),
+    ("Whole workflows on the live system", 14, "1 December 2026"),
+    ("AI service", 147, "1 December 2026"),
+    ("Phone app", 310, "1 December 2026"),
+    ("Admin website", 81, "1 October 2026"),
+]
+
+#: Newman, Postman's command-line runner, pinned (step "api").
+NEWMAN = "newman@6.2.3"
+API_COLLECTION = "2-api-gateway/collections/PCa-mHealth.postman_collection.json"
+API_ENVIRONMENT = "2-api-gateway/collections/PCa-mHealth-local.postman_environment.json"
 
 #: The phone screens drawn by the app's own code (see
 #: 1-presentation-layer/mobile-app/tool/report/app_screens_test.dart).

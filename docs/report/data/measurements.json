@@ -1,0 +1,66 @@
+{
+ "september": {
+  "file": "phase17-2026-09-28T21-06-30-176Z.json",
+  "mainRps": 98.1,
+  "mainP95": 156,
+  "stressRps": 133,
+  "stressP95": 5146,
+  "aiOneASecondP95": 545,
+  "aiBurstP95": 1027,
+  "syncPerPhoneP50": 18333,
+  "signInsP95": 2355
+ },
+ "december": {
+  "file": "phase17-2026-12-02T09-03-03-172Z.json",
+  "mainRps": 99,
+  "mainP95": 27,
+  "stressRps": 255.6,
+  "stressP95": 1962,
+  "aiOneASecondP95": 173,
+  "aiBurstP95": 497,
+  "syncPerPhoneP50": 4833,
+  "signInsP95": 3113
+ },
+ "rush_before": {
+  "file": "burst-2026-12-02T13-08-10-925Z.json",
+  "users": 1000,
+  "allSignedInSeconds": 113.2,
+  "signInP50": 109686,
+  "signInP95": 110389,
+  "firstRequest": {
+   "p50": 2579,
+   "p95": 3275,
+   "max": 9262
+  },
+  "readinessDuring": {
+   "p95": 62,
+   "max": 4780,
+   "errors": 1
+  },
+  "analysesServerSeconds": [
+   44.2,
+   282.4
+  ]
+ },
+ "rush_after": {
+  "file": "burst-2026-12-02T13-15-17-819Z.json",
+  "users": 1000,
+  "allSignedInSeconds": 137.2,
+  "signInP50": 67561,
+  "signInP95": 130410,
+  "firstRequest": {
+   "p50": 14,
+   "p95": 23,
+   "max": 129
+  },
+  "readinessDuring": {
+   "p95": 56,
+   "max": 2238,
+   "errors": 0
+  },
+  "analysesServerSeconds": [
+   15.9,
+   215.6
+  ]
+ }
+}

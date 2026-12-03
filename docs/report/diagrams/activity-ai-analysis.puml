@@ -19,34 +19,35 @@ if (An analysis already queued or running?) then (yes)
   stop
 endif
 :Collect the inputs: a keyed pseudonym (no name or NRC),
-clinical values, de-identified copies of the scans;
-note right: files without a de-identified\ncopy are listed, never sent
+clinical values, the MRI exam's three volume files,
+the 2 newest de-identified H&E slides;
+note right: slides without a de-identified\ncopy are listed, never sent
 :Create the job (QUEUED), audit it,
 and answer 202 at once;
 :Queue worker: job RUNNING;
 |AI service|
 :Model router runs each module whose input exists:
-imaging (U-Net, ResNet-50), clinical ANN, slides,
-then the fusion step;
+MRI exam (U-Net, ResNet-50), clinical ANN,
+slides (Patch-CNN + MIL), then the XGBoost fusion;
 note right
-  Today every module is a labelled MOCK:
-  its numbers come from a hash of the job id,
-  never from the patient's values or images.
+  The owner's five trained models (ADR-015).
+  With AI_MODELS=mock, or without the model
+  files, every module is a labelled MOCK.
 end note
-:Explanations for each module, or the reason
-there is none (never invented);
+:Explanations (Grad-CAM, SHAP) for each module,
+or the reason there is none (never invented);
 |Backend|
 if (Valid answer within the time limit?) then (yes)
   :Store the report in MongoDB (ai_reports, with
-  provenance MOCK and the disclaimer);
+  provenance RESEARCH_MODEL and the disclaimer);
   :Job SUCCEEDED;
 else (no)
   :Job FAILED or TIMED_OUT, with the reason;
 endif
 |Clinician or pathologist|
 :The app polls the job and shows the report:
-"DEVELOPMENT MOCK DATA — NOT A CLINICAL RESULT"
-first, then probability range, grade group,
-modules used or skipped, explanations;
+"decision support only" first, then each model's
+result, models not used and why, explanations,
+and the accuracy figures of the versions that ran;
 stop
 @enduml

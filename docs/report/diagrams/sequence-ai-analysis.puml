@@ -27,17 +27,18 @@ end
 
 queue -> svc : run(jobId)
 svc -> pg : QUEUED → RUNNING
-svc -> broker : infer(pseudonym, clinical values,\nkeys of de-identified files)
-broker -> ai : HTTP + service token, time limit
-ai -> ai : model router: each module with inputs,\nthen fusion; explanation or reason per module
+svc -> broker : infer(pseudonym, clinical values,\nMRI volumes and de-identified slides)
+broker -> ai : multipart HTTP + service token,\ntime limit 300 s (contract v0.7)
+ai -> ai : model router: each module that has its inputs,\nthen the fusion; explanation or reason per module
 note right of ai
-  Today every module is a labelled MOCK:
-  its numbers come from a hash of the job id,
-  never from the patient's values or images.
-  A trained model would read the de-identified
-  copies by the keys it is given.
+  The owner's five trained models (ADR-015):
+  U-Net and ResNet-50 need the whole MRI exam,
+  the ANN the clinical values, the MIL model up to
+  2 H&E slides, XGBoost joins their results.
+  Without them (AI_MODELS=mock) every module is
+  a labelled development MOCK.
 end note
-ai --> broker : result (provenance MOCK, disclaimer)
+ai --> broker : result (RESEARCH_MODEL or MOCK, disclaimer)
 broker -> broker : validate against the AI contract
 broker --> svc : result
 svc -> mongo : insert ai_report; inference log
@@ -47,5 +48,5 @@ loop while the screen is open
   app -> svc : GET /ai-jobs/{id}
   svc --> app : status, and the report when ready
 end
-app --> user : "DEVELOPMENT MOCK DATA — NOT A CLINICAL RESULT",\nprobability range, grade group, modules, explanations
+app --> user : "Decision support only", each model's result,\nmodels not used with their reasons, explanations,\nthe accuracy figures of the versions that ran
 @enduml
